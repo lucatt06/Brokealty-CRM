@@ -7,6 +7,7 @@ import {
   type RichMsg,
 } from "@/components/conversaciones/whatsapp-rich-ui";
 import { editMessageText } from "@/app/actions/whatsapp-rich";
+import { deleteConversations } from "@/app/actions/conversaciones";
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -407,6 +408,25 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   // con reconexión y re-auth automáticos) ahora vive una sola vez en el layout del
   // dashboard (UnreadBadgeProvider) — router.refresh() desde ahí ya recalcula toda
   // la ruta actual, incluida esta página cuando está activa. Ver use-realtime-refresh.ts.
+
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  async function handleBulkDelete() {
+    const ids = [...checked];
+    if (ids.length === 0 || bulkDeleting) return;
+    if (!confirm(`¿Eliminar ${ids.length} ${ids.length === 1 ? "conversación" : "conversaciones"} con todos sus mensajes? Esta acción no se puede deshacer.`)) return;
+    setBulkDeleting(true);
+    try {
+      const r = await deleteConversations(ids);
+      if (!r.ok) { alert(r.error); return; }
+      if (selected && ids.includes(selected.id)) setSelected(null);
+      setChecked(new Set()); setSelectAll(false);
+      router.refresh();
+    } catch {
+      alert("No se pudieron eliminar las conversaciones. Inténtalo de nuevo.");
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   function selectConversation(conv: Conversation) {
     setSelected(conv);
@@ -1002,7 +1022,8 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
               <span className="text-[11px] font-medium text-primary">{checked.size} seleccionadas</span>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="h-6 text-[10px]">Archivar</Button>
-                <Button variant="outline" size="sm" className="h-6 text-[10px] text-destructive border-destructive/30">Eliminar</Button>
+                <Button variant="outline" size="sm" disabled={bulkDeleting} onClick={handleBulkDelete}
+                  className="h-6 text-[10px] text-destructive border-destructive/30">{bulkDeleting ? "Eliminando…" : "Eliminar"}</Button>
               </div>
             </motion.div>
           )}
@@ -1014,6 +1035,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
         {selected ? (
           <>
             <ChatHeader conversation={selected} starred={starred.has(selected.id)}
+              onDeleted={() => setSelected(null)}
               pipelineId={pipelineId} stages={stages} properties={properties}
               onStar={() => {
                 setStarred((prev) => {
@@ -1465,12 +1487,13 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
 }
 
 // ── ChatHeader ──────────────────────────────────────────
-export function ChatHeader({ conversation, starred, onStar, pipelineId, stages, properties }: {
-  conversation: Conversation; starred: boolean; onStar: () => void;
+export function ChatHeader({ conversation, starred, onStar, onDeleted, pipelineId, stages, properties }: {
+  conversation: Conversation; starred: boolean; onStar: () => void; onDeleted?: () => void;
   pipelineId?: string | null; stages?: Stage[]; properties?: PropertyOption[];
 }) {
   const router = useRouter();
   const [dealModalOpen, setDealModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const meta = CH[conversation.channel] ?? CH.INTERNO;
   const ChIcon = meta.Icon;
   const lead = conversation.lead;
@@ -1537,8 +1560,22 @@ export function ChatHeader({ conversation, starred, onStar, pipelineId, stages, 
             <Phone className="h-4 w-4" />
           </a>
         )}
-        <button title="Eliminar"
-          className="h-8 w-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive transition-colors">
+        <button title="Eliminar conversación" disabled={deleting}
+          onClick={async () => {
+            if (!confirm(`¿Eliminar la conversación con ${name} y todos sus mensajes? Esta acción no se puede deshacer.`)) return;
+            setDeleting(true);
+            try {
+              const r = await deleteConversations([conversation.id]);
+              if (!r.ok) { alert(r.error); return; }
+              onDeleted?.();
+              router.refresh();
+            } catch {
+              alert("No se pudo eliminar la conversación. Inténtalo de nuevo.");
+            } finally {
+              setDeleting(false);
+            }
+          }}
+          className="h-8 w-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50">
           <Trash2 className="h-4 w-4" />
         </button>
       </div>

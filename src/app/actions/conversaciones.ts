@@ -168,3 +168,38 @@ export async function sendVoiceNote(conversationId: string, channel: Channel, me
 
   revalidatePath("/conversaciones");
 }
+
+/**
+ * Elimina conversaciones completas (con todos sus mensajes). El contacto NO se borra; si el cliente vuelve a escribir,
+ * se abre una conversación nueva. Deja constancia en la actividad del contacto. Devuelve `{ ok, error }` (en producción
+ * Next oculta el texto de los errores lanzados).
+ */
+export async function deleteConversations(ids: string[]): Promise<{ ok: true; deleted: number } | { ok: false; error: string }> {
+  const ctx = await requireCtx();
+  const list = Array.isArray(ids) ? [...new Set(ids.filter((i): i is string => typeof i === "string" && i.length > 0))] : [];
+  if (list.length === 0) return { ok: false, error: "No hay conversaciones seleccionadas." };
+  if (list.length > 100) return { ok: false, error: "Máximo 100 conversaciones a la vez." };
+  try {
+    await assertOwns("conversation", list, ctx.workspace.id);
+  } catch {
+    return { ok: false, error: "No se encontró alguna de las conversaciones." };
+  }
+
+  const convos = await prisma.conversation.findMany({
+    where: { id: { in: list }, workspaceId: ctx.workspace.id },
+    select: { id: true, leadId: true, channel: true, _count: { select: { messages: true } } },
+  });
+  await prisma.$transaction([
+    ...convos.filter((c) => c.leadId).map((c) =>
+      prisma.activity.create({
+        data: {
+          workspaceId: ctx.workspace.id, leadId: c.leadId, userId: ctx.user.id, type: "NOTE_ADDED",
+          description: `Conversación de ${c.channel} eliminada por ${ctx.user.name} (${c._count.messages} mensajes)`,
+        },
+      })
+    ),
+    prisma.conversation.deleteMany({ where: { id: { in: convos.map((c) => c.id) }, workspaceId: ctx.workspace.id } }),
+  ]);
+  revalidatePath("/conversaciones");
+  return { ok: true, deleted: convos.length };
+}
