@@ -1604,7 +1604,7 @@ model PasswordResetToken {
 model BroMessage {
   id          String   @id @default(cuid())
   workspaceId String
-  leadId      String
+  leadId      String? // null = charla general de Bro (sin contacto)
   userId      String
   role        String // "user" | "assistant" | "summary" (resumen de compactación)
   content     String
@@ -1613,8 +1613,9 @@ model BroMessage {
   coversUntil DateTime? // solo en role "summary": el resumen sustituye a los turnos hasta esta fecha
   createdAt   DateTime @default(now())
 
-  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId, userId, createdAt])
+  @@index([workspaceId, userId, createdAt])
   @@map("bro_messages")
 }

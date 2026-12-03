@@ -139,3 +139,44 @@ export async function buildLeadContext(workspaceId: string, leadId: string): Pro
   }
   return L.join("\n");
 }
+
+/**
+ * Panorama del workspace para la charla general de Bro (sin contacto abierto): números clave, tareas y citas próximas,
+ * contactos con movimiento reciente. Es solo un vistazo; para el detalle de un cliente Bro usa find_leads + open_lead.
+ */
+export async function buildWorkspaceContext(workspaceId: string): Promise<string> {
+  const now = new Date();
+  const [leadsTotal, newLeads7d, propsAvail, tasksOpen, tasksOverdue, apptsNext, tasks, recent, byStage] = await Promise.all([
+    prisma.lead.count({ where: { workspaceId } }),
+    prisma.lead.count({ where: { workspaceId, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } }),
+    prisma.property.count({ where: { workspaceId, status: "DISPONIBLE" } }),
+    prisma.task.count({ where: { workspaceId, status: { in: ["PENDIENTE", "EN_PROGRESO"] } } }),
+    prisma.task.count({ where: { workspaceId, status: { in: ["PENDIENTE", "EN_PROGRESO"] }, dueAt: { lt: now } } }),
+    prisma.appointment.findMany({
+      where: { workspaceId, status: { in: ["AGENDADA", "CONFIRMADA"] }, startAt: { gte: now } },
+      orderBy: { startAt: "asc" }, take: 15,
+      select: { title: true, startAt: true, lead: { select: { id: true, firstName: true, lastName: true } } },
+    }),
+    prisma.task.findMany({
+      where: { workspaceId, status: { in: ["PENDIENTE", "EN_PROGRESO"] } },
+      orderBy: [{ dueAt: "asc" }], take: 20,
+      select: { title: true, dueAt: true, priority: true, lead: { select: { id: true, firstName: true, lastName: true } } },
+    }),
+    prisma.lead.findMany({
+      where: { workspaceId }, orderBy: { updatedAt: "desc" }, take: 15,
+      select: { id: true, firstName: true, lastName: true, stage: true, updatedAt: true },
+    }),
+    prisma.lead.groupBy({ by: ["stage"], where: { workspaceId }, _count: { _all: true } }),
+  ]);
+  const name = (l: { firstName: string; lastName: string | null } | null) => (l ? [l.firstName, l.lastName].filter(Boolean).join(" ") : "sin contacto");
+  const out = [
+    `<panorama_del_workspace>`,
+    `Contactos: ${leadsTotal} (${newLeads7d} nuevos en 7 días) · Propiedades disponibles: ${propsAvail} · Tareas abiertas: ${tasksOpen} (${tasksOverdue} vencidas)`,
+    `Contactos por etapa: ${byStage.map((s) => `${s.stage ?? "sin etapa"}: ${s._count._all}`).join(", ") || "—"}`,
+    `\nPróximas citas:\n${apptsNext.map((a) => `- ${fmt(a.startAt)} · ${a.title} · ${name(a.lead)} (id ${a.lead?.id ?? "—"})`).join("\n") || "- ninguna"}`,
+    `\nTareas abiertas (las más urgentes):\n${tasks.map((t) => `- ${t.title} · vence ${fmt(t.dueAt)} · ${t.priority} · ${name(t.lead)} (id ${t.lead?.id ?? "—"})`).join("\n") || "- ninguna"}`,
+    `\nContactos con movimiento reciente:\n${recent.map((l) => `- ${name(l)} (id ${l.id}) · etapa ${l.stage ?? "—"} · ${fmt(l.updatedAt)}`).join("\n")}`,
+    `</panorama_del_workspace>`,
+  ];
+  return out.join("\n");
+}

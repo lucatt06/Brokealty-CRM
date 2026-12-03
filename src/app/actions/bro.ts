@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { BRO_MODEL } from "@/lib/bro/model";
 import { getWorkspaceAiKey } from "@/lib/integrations/ai-keys";
 import { runToolCallingLoop } from "@/lib/agent/tool-loop";
-import { buildLeadContext } from "@/lib/bro/context";
-import { buildBroPrompt } from "@/lib/bro/prompt";
+import { buildLeadContext, buildWorkspaceContext } from "@/lib/bro/context";
+import { buildBroPrompt, buildGeneralBroPrompt } from "@/lib/bro/prompt";
 import { broTools, runBroTool } from "@/lib/bro/tools";
 import {
   TOOLS_OVERHEAD, compactSession, compactThreshold, estimateTokens, loadSession, messagesChars,
@@ -29,10 +29,10 @@ const toEntry = (m: { id: string; role: string; content: string; drafts: unknown
 });
 
 /** Sesión guardada de este usuario con Bro sobre este contacto (memoria propia de cada cliente). */
-export async function getBroHistory(leadId: string): Promise<BroResult> {
+export async function getBroHistory(leadId: string | null): Promise<BroResult> {
   const ctx = await requireCtx();
-  if (typeof leadId !== "string") return { ok: false, error: "Solicitud no válida." };
-  await assertOwns("lead", leadId, ctx.workspace.id);
+  if (leadId !== null && typeof leadId !== "string") return { ok: false, error: "Solicitud no válida." };
+  if (leadId) await assertOwns("lead", leadId, ctx.workspace.id);
   const rows = await prisma.broMessage.findMany({
     where: { workspaceId: ctx.workspace.id, leadId, userId: ctx.user.id },
     orderBy: { createdAt: "desc" }, take: SCREEN_TURNS,
@@ -44,10 +44,10 @@ export async function getBroHistory(leadId: string): Promise<BroResult> {
  * Habla con Bro sobre un contacto. El workspace sale de la sesión, el lead se verifica antes de leer nada, y la memoria
  * de la charla vive en la base de datos (no en el navegador, que no es de fiar).
  */
-export async function askBro(leadId: string, conversationId: string | null, message: string): Promise<BroResult> {
+export async function askBro(leadId: string | null, conversationId: string | null, message: string): Promise<BroResult> {
   const ctx = await requireCtx();
-  if (typeof leadId !== "string" || typeof message !== "string") return { ok: false, error: "Solicitud no válida." };
-  await assertOwns("lead", leadId, ctx.workspace.id);
+  if ((leadId !== null && typeof leadId !== "string") || typeof message !== "string") return { ok: false, error: "Solicitud no válida." };
+  if (leadId) await assertOwns("lead", leadId, ctx.workspace.id);
   if (conversationId) await assertOwns("conversation", conversationId, ctx.workspace.id);
 
   const text = message.trim().slice(0, MAX_INPUT_CHARS);
@@ -67,8 +67,9 @@ export async function askBro(leadId: string, conversationId: string | null, mess
 
   // Todo pasa por la cola de la sesión: si Bro está respondiendo o compactando, este mensaje espera su turno y sigue después.
   return runInSession(key, async (): Promise<BroResult> => {
-    const leadContext = await buildLeadContext(workspaceId, leadId);
-    const system = buildBroPrompt({ workspaceName, userName, leadContext });
+    const system = leadId
+      ? buildBroPrompt({ workspaceName, userName, leadContext: await buildLeadContext(workspaceId, leadId) })
+      : buildGeneralBroPrompt({ workspaceName, userName, overview: await buildWorkspaceContext(workspaceId) });
     const threshold = compactThreshold();
     const fixedTokens = estimateTokens(system.length) + TOOLS_OVERHEAD + estimateTokens(text.length);
 
@@ -85,6 +86,9 @@ export async function askBro(leadId: string, conversationId: string | null, mess
 
     const drafts: string[] = [];
     const actions: string[] = [];
+    const actionLeads: { text: string; leadId: string }[] = [];
+    // En la charla general el contacto cambia cuando Bro abre una ficha (open_lead); las acciones quedan registradas en ESE contacto.
+    const bctx = { workspaceId, leadId, conversationId };
     let reply: string;
     let lastInputTokens = 0;
     try {
@@ -93,13 +97,13 @@ export async function askBro(leadId: string, conversationId: string | null, mess
         model,
         // cache_control: el contexto del cliente + memoria se reutilizan entre turnos seguidos (mucho más barato).
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-        tools: broTools(),
+        tools: broTools(!leadId),
         messages,
         maxIterations: 6,
         executeToolCall: async (block) => {
-          const r = await runBroTool(block.name, block.input, { workspaceId, leadId, conversationId });
+          const r = await runBroTool(block.name, block.input, bctx);
           if (r.draft) drafts.push(r.draft);
-          if (r.action) actions.push(r.action);
+          if (r.action) { actions.push(r.action); if (bctx.leadId) actionLeads.push({ text: r.action, leadId: bctx.leadId }); }
           return { content: r.content };
         },
       });
@@ -117,9 +121,11 @@ export async function askBro(leadId: string, conversationId: string | null, mess
         { workspaceId, leadId, userId, role: "assistant", content: reply, drafts, actions, createdAt: new Date(t0 + 1) },
       ],
     });
-    if (actions.length) {
+    const byLead = new Map<string, string[]>();
+    for (const a of actionLeads) byLead.set(a.leadId, [...(byLead.get(a.leadId) ?? []), a.text]);
+    for (const [lid, texts] of byLead) {
       await prisma.activity.create({
-        data: { workspaceId, leadId, type: "NOTE_ADDED", description: `Bro (a pedido de ${userName}): ${actions.join(" · ")}`.slice(0, 1000) },
+        data: { workspaceId, leadId: lid, type: "NOTE_ADDED", description: `Bro (a pedido de ${userName}): ${texts.join(" · ")}`.slice(0, 1000) },
       }).catch(() => {});
     }
 

@@ -21,6 +21,7 @@ import {
   DollarSign,
   Globe,
   Building2,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -124,6 +125,7 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
       <nav className="flex-1 overflow-y-auto px-2 py-1">
         <ul className="space-y-0.5">
           <NavItem item={{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }} pathname={pathname} />
+          <NavItem item={{ label: "Habla con Bro", href: "/bro", icon: Sparkles }} pathname={pathname} />
         </ul>
 
         {navGroups.map((group) => (

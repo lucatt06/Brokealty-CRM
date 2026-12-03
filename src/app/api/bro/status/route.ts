@@ -13,9 +13,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const ctx = await requireCtx();
-    const leadId = new URL(req.url).searchParams.get("leadId") ?? "";
-    if (!leadId) return NextResponse.json({ compacting: false }, { status: 400 });
-    await assertOwns("lead", leadId, ctx.workspace.id);
+    const leadId = new URL(req.url).searchParams.get("leadId") || null; // sin leadId = charla general
+    if (leadId) await assertOwns("lead", leadId, ctx.workspace.id);
     return NextResponse.json({ compacting: isCompacting(sessionKey(ctx.workspace.id, leadId, ctx.user.id)) }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ compacting: false }, { status: 401 });

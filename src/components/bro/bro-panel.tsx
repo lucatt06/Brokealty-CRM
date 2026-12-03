@@ -12,12 +12,20 @@ const SUGGESTIONS = [
   "Busca propiedades que le encajen",
 ];
 
-export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed }: {
-  leadId: string;
+const GENERAL_SUGGESTIONS = [
+  "¿Qué tengo pendiente hoy?",
+  "¿Qué citas tengo esta semana?",
+  "Muéstrame las tareas vencidas",
+  "Busca a un cliente por nombre",
+];
+
+export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed, fullPage }: {
+  leadId: string | null; // null = charla general (página "Habla con Bro")
   conversationId: string | null;
-  leadName: string;
-  onUseDraft: (text: string) => void;
-  onActed: () => void;
+  leadName?: string;
+  onUseDraft?: (text: string) => void;
+  onActed?: () => void;
+  fullPage?: boolean;
 }) {
   // La memoria vive en el servidor (una sesión por contacto y usuario); aquí solo se muestra.
   const [entries, setEntries] = useState<BroEntry[]>([]);
@@ -27,7 +35,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const leadRef = useRef(leadId);
+  const leadRef = useRef<string | null>(leadId);
   const queueRef = useRef<string[]>([]);
   const runningRef = useRef(false);
   const busy = queued.length > 0;
@@ -49,7 +57,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
     if (!busy) { setCompacting(false); return; }
     const lead = leadId;
     const timer = setInterval(() => {
-      fetch(`/api/bro/status?leadId=${encodeURIComponent(lead)}`, { cache: "no-store" })
+      fetch(`/api/bro/status${lead ? `?leadId=${encodeURIComponent(lead)}` : ""}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((s: { compacting?: boolean }) => { if (leadRef.current === lead) setCompacting(!!s.compacting); })
         .catch(() => {});
@@ -73,7 +81,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
           if (leadRef.current !== lead) return;
           if (r.ok) {
             setEntries(r.entries);
-            if (r.entries.at(-1)?.actions.length) onActed();
+            if (r.entries.at(-1)?.actions.length) onActed?.();
           } else {
             setError(r.error); setInput((cur) => cur || msg);
           }
@@ -103,16 +111,18 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
       <div
         className="overflow-y-auto px-3 py-2 space-y-2 transition-[height] duration-300 ease-out"
         // Antes del primer mensaje: compacto. Después: el compositor entero ocupa ~la mitad de la pantalla.
-        style={{ height: expanded ? "calc(50vh - 120px)" : "7.5rem" }}
+        style={fullPage ? { height: "calc(100vh - 230px)", minHeight: "320px" } : { height: expanded ? "calc(50vh - 120px)" : "7.5rem" }}
       >
         {loading && <div className="flex items-center gap-1.5 text-[12px] text-violet-600"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Recuperando tu charla con Bro…</div>}
         {!loading && !expanded && (
           <div className="py-1">
             <p className="text-[12px] text-muted-foreground mb-2">
-              Soy <span className="font-semibold text-violet-700">Bro</span>. Ya conozco a <span className="font-medium text-foreground">{leadName}</span>: sus conversaciones, notas, tareas, citas y todo su historial. Pídeme lo que necesites.
+              {leadId
+                ? <>Soy <span className="font-semibold text-violet-700">Bro</span>. Ya conozco a <span className="font-medium text-foreground">{leadName}</span>: sus conversaciones, notas, tareas, citas y todo su historial. Pídeme lo que necesites.</>
+                : <>Soy <span className="font-semibold text-violet-700">Bro</span>, tu asistente. Puedo ver tus tareas, citas y clientes, abrir la ficha de cualquiera, crear tareas y notas, agendar citas, buscar propiedades y redactar mensajes. Pídeme lo que necesites.</>}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
+              {(leadId ? SUGGESTIONS : GENERAL_SUGGESTIONS).map((s) => (
                 <button key={s} onClick={() => send(s)} className="text-[11px] rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-violet-700 hover:bg-violet-100 transition-colors">{s}</button>
               ))}
             </div>
@@ -138,8 +148,8 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
               {e.drafts.map((d, j) => (
                 <div key={j} className="mt-2 rounded-lg border border-violet-200 bg-white p-2">
                   <p className="text-[12px] text-foreground whitespace-pre-wrap">{d}</p>
-                  <button onClick={() => onUseDraft(d)} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-violet-700 hover:text-violet-900">
-                    <CornerDownLeft className="h-3 w-3" /> Usar como mensaje
+                  <button onClick={() => (onUseDraft ? onUseDraft(d) : void navigator.clipboard?.writeText(d))} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-violet-700 hover:text-violet-900">
+                    <CornerDownLeft className="h-3 w-3" /> {onUseDraft ? "Usar como mensaje" : "Copiar borrador"}
                   </button>
                 </div>
               ))}
@@ -166,7 +176,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-          placeholder={`Pídele algo a Bro sobre ${leadName}…`}
+          placeholder={leadId ? `Pídele algo a Bro sobre ${leadName}…` : "Pídele algo a Bro…"}
           rows={2}
           className="flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/50 py-1.5"
         />

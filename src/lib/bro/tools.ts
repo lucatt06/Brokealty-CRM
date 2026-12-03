@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { cleanDisplayName } from "@/lib/leads/contact-name";
 import { ACTION_REGISTRY } from "@/lib/actions/registry";
-import { messageLine } from "@/lib/bro/context";
+import { buildLeadContext, messageLine } from "@/lib/bro/context";
 
 /**
  * Herramientas de Bro. Todas operan SOLO sobre el contacto abierto (ctx.leadId, ya verificado) y el workspace
@@ -57,7 +57,23 @@ const READ_HISTORY: Anthropic.Tool = {
   },
 };
 
-export function broTools(): Anthropic.Tool[] {
+const FIND_LEADS: Anthropic.Tool = {
+  name: "find_leads",
+  description: "Busca contactos del workspace por nombre, teléfono o email. Devuelve id, nombre, etapa y último movimiento. Úsala para ubicar a un cliente antes de abrirlo.",
+  input_schema: { type: "object", properties: { query: { type: "string", description: "Nombre, teléfono o email (parcial)" } }, required: ["query"] },
+};
+
+const OPEN_LEAD: Anthropic.Tool = {
+  name: "open_lead",
+  description: "Abre la ficha COMPLETA de un contacto (conversaciones, notas, tareas, citas, historial). Después de abrirlo, el resto de tus herramientas (crear tarea, nota, etapa, cita, borrador, read_history…) actúan sobre ese contacto.",
+  input_schema: { type: "object", properties: { leadId: { type: "string", description: "id devuelto por find_leads" } }, required: ["leadId"] },
+};
+
+export function broTools(general = false): Anthropic.Tool[] {
+  if (general) {
+    const fromRegistry = BRO_ACTION_KEYS.map((k) => ACTION_REGISTRY[k]?.anthropicSchema).filter((t): t is Anthropic.Tool => Boolean(t));
+    return [FIND_LEADS, OPEN_LEAD, READ_HISTORY, ...fromRegistry, DRAFT_REPLY, UPDATE_NAME];
+  }
   const fromRegistry = BRO_ACTION_KEYS.map((k) => ACTION_REGISTRY[k]?.anthropicSchema).filter((t): t is Anthropic.Tool => Boolean(t));
   return [READ_HISTORY, ...fromRegistry, DRAFT_REPLY, UPDATE_NAME];
 }
@@ -67,8 +83,37 @@ export type BroToolResult = { content: string; draft?: string; action?: string }
 export async function runBroTool(
   name: string,
   input: unknown,
-  ctx: { workspaceId: string; leadId: string; conversationId: string | null }
+  ctx: { workspaceId: string; leadId: string | null; conversationId: string | null }
 ): Promise<BroToolResult> {
+  if (name === "find_leads") {
+    const q = String((input as { query?: unknown })?.query ?? "").trim().slice(0, 100);
+    if (!q) return { content: "Escribe qué buscar." };
+    const digits = q.replace(/\D/g, "");
+    const found = await prisma.lead.findMany({
+      where: {
+        workspaceId: ctx.workspaceId,
+        OR: [
+          ...q.split(/\s+/).slice(0, 3).flatMap((w) => [{ firstName: { contains: w, mode: "insensitive" as const } }, { lastName: { contains: w, mode: "insensitive" as const } }]),
+          { email: { contains: q, mode: "insensitive" as const } },
+          ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : []),
+        ],
+      },
+      orderBy: { updatedAt: "desc" }, take: 10,
+      select: { id: true, firstName: true, lastName: true, phone: true, updatedAt: true },
+    });
+    if (!found.length) return { content: "No encontré contactos con ese criterio." };
+    return { content: found.map((l) => `${l.id} · ${[l.firstName, l.lastName].filter(Boolean).join(" ")} · ${l.phone ?? "sin teléfono"} · actualizado ${l.updatedAt.toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" })}`).join("\n") };
+  }
+  if (name === "open_lead") {
+    const id = String((input as { leadId?: unknown })?.leadId ?? "");
+    const owned = id ? await prisma.lead.findFirst({ where: { id, workspaceId: ctx.workspaceId }, select: { id: true } }) : null;
+    if (!owned) return { content: "No encontré ese contacto." };
+    ctx.leadId = owned.id;
+    return { content: (await buildLeadContext(ctx.workspaceId, owned.id)).slice(0, 30_000) };
+  }
+  const NEEDS_LEAD = name === "read_history" || name === "update_contact_name" || (BRO_ACTION_KEYS as readonly string[]).includes(name);
+  if (NEEDS_LEAD && !ctx.leadId) return { content: "Primero abre un contacto con find_leads y open_lead." };
+  const leadId = ctx.leadId as string;
   if (name === "draft_reply") {
     const text = String((input as { text?: unknown })?.text ?? "").trim().slice(0, 4000);
     if (!text) return { content: "El borrador estaba vacío." };
@@ -79,7 +124,7 @@ export async function runBroTool(
     const query = typeof i.query === "string" ? i.query.trim().slice(0, 200) : "";
     const before = typeof i.before === "string" && !isNaN(Date.parse(i.before)) ? new Date(i.before) : null;
     const limit = Math.min(Math.max(Number(i.limit) || 30, 1), 60);
-    const convos = await prisma.conversation.findMany({ where: { workspaceId: ctx.workspaceId, leadId: ctx.leadId }, select: { id: true } });
+    const convos = await prisma.conversation.findMany({ where: { workspaceId: ctx.workspaceId, leadId: leadId }, select: { id: true } });
     const [msgs, acts] = await Promise.all([
       convos.length
         ? prisma.message.findMany({
@@ -89,7 +134,7 @@ export async function runBroTool(
           })
         : Promise.resolve([]),
       prisma.activity.findMany({
-        where: { workspaceId: ctx.workspaceId, leadId: ctx.leadId, type: { notIn: ["MESSAGE_SENT", "MESSAGE_RECEIVED"] }, ...(before ? { createdAt: { lt: before } } : {}), ...(query ? { description: { contains: query, mode: "insensitive" } } : {}) },
+        where: { workspaceId: ctx.workspaceId, leadId: leadId, type: { notIn: ["MESSAGE_SENT", "MESSAGE_RECEIVED"] }, ...(before ? { createdAt: { lt: before } } : {}), ...(query ? { description: { contains: query, mode: "insensitive" } } : {}) },
         orderBy: { createdAt: "desc" }, take: Math.ceil(limit / 2),
         select: { type: true, description: true, createdAt: true },
       }),
@@ -106,14 +151,14 @@ export async function runBroTool(
     const first = cleanDisplayName(typeof i.firstName === "string" ? i.firstName : "");
     const last = cleanDisplayName(typeof i.lastName === "string" ? i.lastName : "") || null;
     if (!first) return { content: "El nombre no puede estar vacío." };
-    await prisma.lead.updateMany({ where: { id: ctx.leadId, workspaceId: ctx.workspaceId }, data: { firstName: first, lastName: last } });
+    await prisma.lead.updateMany({ where: { id: leadId, workspaceId: ctx.workspaceId }, data: { firstName: first, lastName: last } });
     return { content: `Nombre actualizado a "${[first, last].filter(Boolean).join(" ")}".`, action: `Nombre corregido: ${[first, last].filter(Boolean).join(" ")}` };
   }
   if (!(BRO_ACTION_KEYS as readonly string[]).includes(name)) return { content: `La herramienta "${name}" no está disponible.` };
   const tool = ACTION_REGISTRY[name];
   if (!tool) return { content: `La herramienta "${name}" no está disponible.` };
   try {
-    const result = await tool.execute(input, { workspaceId: ctx.workspaceId, leadId: ctx.leadId, conversationId: ctx.conversationId, agentId: null });
+    const result = await tool.execute(input, { workspaceId: ctx.workspaceId, leadId: leadId, conversationId: ctx.conversationId, agentId: null });
     // search_inventory y get_availability solo consultan: no se listan como "acción realizada".
     const readOnly = name === "search_inventory" || name === "get_availability";
     return { content: result, action: readOnly ? undefined : result };
