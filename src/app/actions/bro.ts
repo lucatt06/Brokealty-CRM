@@ -17,7 +17,7 @@ import {
 
 export type BroEntry = { id: string; role: "user" | "assistant" | "summary"; content: string; drafts: string[]; actions: string[] };
 export type BroResult =
-  | { ok: true; entries: BroEntry[] }
+  | { ok: true; entries: BroEntry[]; threadId?: string }
   | { ok: false; error: string };
 
 const MAX_INPUT_CHARS = 4000;
@@ -29,22 +29,45 @@ const toEntry = (m: { id: string; role: string; content: string; drafts: unknown
 });
 
 /** Sesión guardada de este usuario con Bro sobre este contacto (memoria propia de cada cliente). */
-export async function getBroHistory(leadId: string | null): Promise<BroResult> {
+export async function getBroHistory(leadId: string | null, threadId: string | null = null): Promise<BroResult> {
   const ctx = await requireCtx();
   if (leadId !== null && typeof leadId !== "string") return { ok: false, error: "Solicitud no válida." };
   if (leadId) await assertOwns("lead", leadId, ctx.workspace.id);
+  if (threadId !== null && !(await ownsThread(threadId, ctx.workspace.id, ctx.user.id))) return { ok: false, error: "Conversación no encontrada." };
   const rows = await prisma.broMessage.findMany({
-    where: { workspaceId: ctx.workspace.id, leadId, userId: ctx.user.id },
+    where: { workspaceId: ctx.workspace.id, leadId, threadId, userId: ctx.user.id },
     orderBy: { createdAt: "desc" }, take: SCREEN_TURNS,
   });
-  return { ok: true, entries: rows.reverse().map(toEntry) };
+  return { ok: true, entries: rows.reverse().map(toEntry), ...(threadId ? { threadId } : {}) };
+}
+
+const ownsThread = async (threadId: unknown, workspaceId: string, userId: string) =>
+  typeof threadId === "string" && !!(await prisma.broThread.findFirst({ where: { id: threadId, workspaceId, userId }, select: { id: true } }));
+
+export type BroThreadItem = { id: string; title: string; updatedAt: string };
+
+/** Historial de conversaciones generales de este usuario (la más reciente primero). */
+export async function listBroThreads(): Promise<BroThreadItem[]> {
+  const ctx = await requireCtx();
+  const rows = await prisma.broThread.findMany({
+    where: { workspaceId: ctx.workspace.id, userId: ctx.user.id }, orderBy: { updatedAt: "desc" }, take: 100,
+    select: { id: true, title: true, updatedAt: true },
+  });
+  return rows.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() }));
+}
+
+export async function deleteBroThread(threadId: string): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireCtx();
+  if (!(await ownsThread(threadId, ctx.workspace.id, ctx.user.id))) return { ok: false, error: "Conversación no encontrada." };
+  await prisma.broThread.deleteMany({ where: { id: threadId, workspaceId: ctx.workspace.id, userId: ctx.user.id } });
+  return { ok: true };
 }
 
 /**
  * Habla con Bro sobre un contacto. El workspace sale de la sesión, el lead se verifica antes de leer nada, y la memoria
  * de la charla vive en la base de datos (no en el navegador, que no es de fiar).
  */
-export async function askBro(leadId: string | null, conversationId: string | null, message: string): Promise<BroResult> {
+export async function askBro(leadId: string | null, conversationId: string | null, message: string, threadId: string | null = null): Promise<BroResult> {
   const ctx = await requireCtx();
   if ((leadId !== null && typeof leadId !== "string") || typeof message !== "string") return { ok: false, error: "Solicitud no válida." };
   if (leadId) await assertOwns("lead", leadId, ctx.workspace.id);
@@ -57,7 +80,17 @@ export async function askBro(leadId: string | null, conversationId: string | nul
   const apiKey = (await getWorkspaceAiKey(ctx.workspace.id, "ANTHROPIC")) ?? process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return { ok: false, error: "Bro todavía no tiene su llave de IA. Agrega la API key de Anthropic en Integraciones." };
 
-  const key = sessionKey(ctx.workspace.id, leadId, ctx.user.id);
+  // Charla general: cada conversación del historial es una sesión aparte. Si no hay hilo todavía, se crea con el primer mensaje.
+  if (leadId && threadId) return { ok: false, error: "Solicitud no válida." };
+  if (threadId !== null && !(await ownsThread(threadId, ctx.workspace.id, ctx.user.id))) return { ok: false, error: "Conversación no encontrada." };
+  let createdThread = false;
+  if (!leadId && !threadId) {
+    createdThread = true;
+    const t = await prisma.broThread.create({ data: { workspaceId: ctx.workspace.id, userId: ctx.user.id, title: text.replace(/\s+/g, " ").slice(0, 60) } });
+    threadId = t.id;
+  }
+  const key = sessionKey(ctx.workspace.id, leadId, ctx.user.id, threadId);
+  const threadIdFinal = threadId;
   const workspaceId = ctx.workspace.id;
   const userId = ctx.user.id;
   const userName = ctx.user.name ?? "el equipo";
@@ -73,12 +106,12 @@ export async function askBro(leadId: string | null, conversationId: string | nul
     const threshold = compactThreshold();
     const fixedTokens = estimateTokens(system.length) + TOOLS_OVERHEAD + estimateTokens(text.length);
 
-    let state = await loadSession(workspaceId, leadId, userId);
+    let state = await loadSession(workspaceId, leadId, userId, threadIdFinal);
     let memory = toModelMessages(state);
     // Si con este mensaje se pasa del 50 %: se compacta ANTES de responder (el mensaje del usuario queda en cola) y luego se sigue.
     if (fixedTokens + estimateTokens(messagesChars(memory)) >= threshold) {
-      const done = await compactSession({ client, model, workspaceId, leadId, userId });
-      state = await loadSession(workspaceId, leadId, userId);
+      const done = await compactSession({ client, model, workspaceId, leadId, userId, threadId: threadIdFinal });
+      state = await loadSession(workspaceId, leadId, userId, threadIdFinal);
       // Plan B si no se pudo compactar: recortar lo más viejo para no pasarse de la ventana.
       memory = done ? toModelMessages(state) : toModelMessages(state, Math.max(0, (threshold - fixedTokens) * 3.2));
     }
@@ -110,6 +143,8 @@ export async function askBro(leadId: string | null, conversationId: string | nul
       reply = result.finalText || (drafts.length ? "Te dejé un borrador abajo." : "Listo.");
       lastInputTokens = result.lastInputTokens;
     } catch (e) {
+      // Si la conversación se acababa de crear con este mensaje y falló, no se deja un hilo vacío en el historial.
+      if (createdThread && threadIdFinal) await prisma.broThread.deleteMany({ where: { id: threadIdFinal, workspaceId } }).catch(() => {});
       return { ok: false, error: e instanceof Error ? e.message : "Bro no pudo responder." };
     }
 
@@ -117,8 +152,8 @@ export async function askBro(leadId: string | null, conversationId: string | nul
     const t0 = Date.now();
     await prisma.broMessage.createMany({
       data: [
-        { workspaceId, leadId, userId, role: "user", content: text, createdAt: new Date(t0) },
-        { workspaceId, leadId, userId, role: "assistant", content: reply, drafts, actions, createdAt: new Date(t0 + 1) },
+        { workspaceId, leadId, threadId: threadIdFinal, userId, role: "user", content: text, createdAt: new Date(t0) },
+        { workspaceId, leadId, threadId: threadIdFinal, userId, role: "assistant", content: reply, drafts, actions, createdAt: new Date(t0 + 1) },
       ],
     });
     const byLead = new Map<string, string[]>();
@@ -132,8 +167,9 @@ export async function askBro(leadId: string | null, conversationId: string | nul
     // Con el tamaño REAL del contexto en esta respuesta: si llegó al 50 %, se compacta ya mismo (en segundo plano).
     // Se encola detrás de este turno; si el usuario escribe mientras tanto, su mensaje espera a que termine.
     if (lastInputTokens >= threshold) {
-      void runInSession(key, () => compactSession({ client, model, workspaceId, leadId, userId }));
+      void runInSession(key, () => compactSession({ client, model, workspaceId, leadId, userId, threadId: threadIdFinal }));
     }
-    return getBroHistory(leadId);
+    if (threadIdFinal) await prisma.broThread.updateMany({ where: { id: threadIdFinal, workspaceId }, data: { updatedAt: new Date() } });
+    return getBroHistory(leadId, threadIdFinal);
   });
 }

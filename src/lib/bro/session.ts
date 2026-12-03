@@ -26,7 +26,7 @@ const g = globalThis as unknown as { __broChains?: Map<string, Promise<unknown>>
 const chains = (g.__broChains ??= new Map<string, Promise<unknown>>());
 const compacting = (g.__broCompacting ??= new Set<string>());
 
-export const sessionKey = (workspaceId: string, leadId: string | null, userId: string) => `${workspaceId}:${leadId ?? "general"}:${userId}`;
+export const sessionKey = (workspaceId: string, leadId: string | null, userId: string, threadId: string | null = null) => `${workspaceId}:${leadId ?? "general"}:${threadId ?? ""}:${userId}`;
 export const isCompacting = (key: string) => compacting.has(key);
 
 export function runInSession<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -43,13 +43,13 @@ export type SessionState = { summary: { content: string; coversUntil: Date | nul
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-export async function loadSession(workspaceId: string, leadId: string | null, userId: string): Promise<SessionState> {
+export async function loadSession(workspaceId: string, leadId: string | null, userId: string, threadId: string | null = null): Promise<SessionState> {
   const summary = await prisma.broMessage.findFirst({
-    where: { workspaceId, leadId, userId, role: "summary" }, orderBy: { createdAt: "desc" },
+    where: { workspaceId, leadId, threadId, userId, role: "summary" }, orderBy: { createdAt: "desc" },
     select: { content: true, coversUntil: true },
   });
   const rows = await prisma.broMessage.findMany({
-    where: { workspaceId, leadId, userId, role: { in: ["user", "assistant"] }, ...(summary?.coversUntil ? { createdAt: { gt: summary.coversUntil } } : {}) },
+    where: { workspaceId, leadId, threadId, userId, role: { in: ["user", "assistant"] }, ...(summary?.coversUntil ? { createdAt: { gt: summary.coversUntil } } : {}) },
     orderBy: { createdAt: "asc" }, take: 3000,
     select: { id: true, role: true, content: true, drafts: true, actions: true, createdAt: true },
   });
@@ -106,12 +106,13 @@ Reglas: español, en viñetas cortas agrupadas por tema, sin saludos ni relleno,
  * Resume los turnos viejos y guarda el resumen. Devuelve true si compactó. No lanza: si falla, devuelve false
  * y la charla sigue con el plan B (recorte) en vez de quedarse bloqueada.
  */
-export async function compactSession(params: { client: Anthropic; model: string; workspaceId: string; leadId: string | null; userId: string }): Promise<boolean> {
+export async function compactSession(params: { client: Anthropic; model: string; workspaceId: string; leadId: string | null; userId: string; threadId?: string | null }): Promise<boolean> {
   const { client, model, workspaceId, leadId, userId } = params;
-  const key = sessionKey(workspaceId, leadId, userId);
+  const threadId = params.threadId ?? null;
+  const key = sessionKey(workspaceId, leadId, userId, threadId);
   compacting.add(key);
   try {
-    const state = await loadSession(workspaceId, leadId, userId);
+    const state = await loadSession(workspaceId, leadId, userId, threadId);
     if (state.rows.length <= KEEP_ROWS) return false;
     let keep = state.rows.slice(-KEEP_ROWS);
     if (keep[0].role !== "user") keep = state.rows.slice(-(KEEP_ROWS + 1));
@@ -126,7 +127,7 @@ export async function compactSession(params: { client: Anthropic; model: string;
 
     const last = old[old.length - 1].createdAt;
     await prisma.broMessage.create({
-      data: { workspaceId, leadId, userId, role: "summary", content: text, coversUntil: last, createdAt: new Date(last.getTime() + 1) },
+      data: { workspaceId, leadId, threadId, userId, role: "summary", content: text, coversUntil: last, createdAt: new Date(last.getTime() + 1) },
     });
     return true;
   } catch (e) {

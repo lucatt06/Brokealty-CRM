@@ -1601,10 +1601,26 @@ model PasswordResetToken {
 }
 
 /// Memoria de "Habla con Bro": una sesión por (contacto, usuario). Se carga siempre completa (acotada) en cada turno.
+/// Historial de conversaciones generales de cada usuario con Bro (página "Habla con Bro").
+model BroThread {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  title       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  messages BroMessage[]
+
+  @@index([workspaceId, userId, updatedAt])
+  @@map("bro_threads")
+}
+
 model BroMessage {
   id          String   @id @default(cuid())
   workspaceId String
   leadId      String? // null = charla general de Bro (sin contacto)
+  threadId    String? // charla general: a qué conversación del historial pertenece (null en las de contacto)
   userId      String
   role        String // "user" | "assistant" | "summary" (resumen de compactación)
   content     String
@@ -1613,7 +1629,8 @@ model BroMessage {
   coversUntil DateTime? // solo en role "summary": el resumen sustituye a los turnos hasta esta fecha
   createdAt   DateTime @default(now())
 
-  lead Lead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead   Lead?      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  thread BroThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([leadId, userId, createdAt])
   @@index([workspaceId, userId, createdAt])

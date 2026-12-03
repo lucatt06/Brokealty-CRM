@@ -19,14 +19,17 @@ const GENERAL_SUGGESTIONS = [
   "Busca a un cliente por nombre",
 ];
 
-export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed, fullPage }: {
+export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed, fullPage, threadId: initialThreadId = null, onThread }: {
   leadId: string | null; // null = charla general (página "Habla con Bro")
   conversationId: string | null;
   leadName?: string;
   onUseDraft?: (text: string) => void;
   onActed?: () => void;
   fullPage?: boolean;
+  threadId?: string | null; // charla general: conversación del historial abierta (null = nueva)
+  onThread?: (id: string) => void; // se avisa cuando el primer mensaje crea la conversación
 }) {
+  const threadRef = useRef<string | null>(initialThreadId);
   // La memoria vive en el servidor (una sesión por contacto y usuario); aquí solo se muestra.
   const [entries, setEntries] = useState<BroEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +47,8 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
     leadRef.current = leadId;
     queueRef.current = []; runningRef.current = false;
     setEntries([]); setQueued([]); setCompacting(false); setError(null); setLoading(true);
-    getBroHistory(leadId)
+    if (!leadId && !threadRef.current) { setLoading(false); return; } // charla general nueva: nada que cargar
+    getBroHistory(leadId, threadRef.current)
       .then((r) => { if (leadRef.current === leadId && r.ok) setEntries(r.entries); })
       .catch(() => {})
       .finally(() => { if (leadRef.current === leadId) setLoading(false); });
@@ -57,7 +61,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
     if (!busy) { setCompacting(false); return; }
     const lead = leadId;
     const timer = setInterval(() => {
-      fetch(`/api/bro/status${lead ? `?leadId=${encodeURIComponent(lead)}` : ""}`, { cache: "no-store" })
+      fetch(`/api/bro/status?${new URLSearchParams({ ...(lead ? { leadId: lead } : {}), ...(threadRef.current ? { threadId: threadRef.current } : {}) })}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((s: { compacting?: boolean }) => { if (leadRef.current === lead) setCompacting(!!s.compacting); })
         .catch(() => {});
@@ -77,10 +81,11 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
       while (queueRef.current.length && leadRef.current === lead) {
         const msg = queueRef.current[0];
         try {
-          const r = await askBro(lead, conversationId, msg);
+          const r = await askBro(lead, conversationId, msg, threadRef.current);
           if (leadRef.current !== lead) return;
           if (r.ok) {
             setEntries(r.entries);
+            if (r.threadId && r.threadId !== threadRef.current) { threadRef.current = r.threadId; onThread?.(r.threadId); }
             if (r.entries.at(-1)?.actions.length) onActed?.();
           } else {
             setError(r.error); setInput((cur) => cur || msg);
@@ -111,7 +116,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
       <div
         className="overflow-y-auto px-3 py-2 space-y-2 transition-[height] duration-300 ease-out"
         // Antes del primer mensaje: compacto. Después: el compositor entero ocupa ~la mitad de la pantalla.
-        style={fullPage ? { height: "calc(100vh - 230px)", minHeight: "320px" } : { height: expanded ? "calc(50vh - 120px)" : "7.5rem" }}
+        style={fullPage ? { height: "calc(100vh - 170px)", minHeight: "320px" } : { height: expanded ? "calc(50vh - 120px)" : "7.5rem" }}
       >
         {loading && <div className="flex items-center gap-1.5 text-[12px] text-violet-600"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Recuperando tu charla con Bro…</div>}
         {!loading && !expanded && (
