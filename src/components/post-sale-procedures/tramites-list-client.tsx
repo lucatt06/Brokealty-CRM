@@ -1,5 +1,7 @@
 "use client";
 
+import { unwrap } from "@/lib/action-result";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Handshake } from "lucide-react";
@@ -46,13 +48,19 @@ export function TramitesListClient({ procedures, members }: { procedures: Proced
 
   const filtered = procedures.filter((p) => statusFilter === "TODOS" || p.status === statusFilter);
 
-  async function handleStatusChange(id: string, status: ProcedureStatus) {
-    await updateProcedureStatus(id, status);
-    router.refresh();
+  async function attempt(fn: () => Promise<unknown>) {
+    try {
+      unwrap(await fn());
+      router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.");
+    }
   }
-  async function handleAssign(id: string, userId: string) {
-    await assignProcedure(id, userId || null);
-    router.refresh();
+  function handleStatusChange(id: string, status: ProcedureStatus) {
+    return attempt(() => updateProcedureStatus(id, status));
+  }
+  function handleAssign(id: string, userId: string) {
+    return attempt(() => assignProcedure(id, userId || null));
   }
 
   return (

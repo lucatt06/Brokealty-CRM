@@ -98,12 +98,24 @@ async function updateSalesOrderTerms__impl(salesOrderId: string, data: UpdateTer
   await assertOwns("ddc", data.ddcId, ctx0.workspace.id);
   if (data.currency !== "DOP" && data.currency !== "USD") throw new AuthError("Moneda no válida.");
   if (!Number.isFinite(data.salePrice) || data.salePrice <= 0) throw new AuthError("Precio no válido.");
+  const current = await prisma.salesOrder.findUnique({ where: { id: salesOrderId }, select: { status: true, leadId: true } });
+  if (current?.status === "COMPLETADA" || current?.status === "CANCELADA") throw new UserError("Esta orden ya está cerrada y no se puede modificar.");
+  if (data.downPayment != null && (!Number.isFinite(data.downPayment) || data.downPayment < 0 || data.downPayment > data.salePrice)) {
+    throw new UserError("El inicial debe estar entre 0 y el precio de venta.");
+  }
+  if (data.installments != null && (!Number.isInteger(data.installments) || data.installments < 1)) throw new UserError("Las cuotas deben ser un número entero mayor que 0.");
+  if (data.ddcId) {
+    const ddc = await prisma.customerDueDiligence.findUnique({ where: { id: data.ddcId }, select: { leadId: true } });
+    if (ddc?.leadId !== current?.leadId) throw new UserError("Esa Debida Diligencia es de otro cliente.");
+  }
   await prisma.salesOrder.update({
     where: { id: salesOrderId },
     data: {
       salePrice: data.salePrice, currency: data.currency, paymentMethod: data.paymentMethod,
       downPayment: data.downPayment ?? null, installments: data.installments ?? null,
-      conditionsText: data.conditionsText?.trim() || null, ddcId: data.ddcId ?? null,
+      conditionsText: data.conditionsText?.trim() || null,
+      // Editar los términos no debe desvincular la Debida Diligencia: solo se toca si viene en el input.
+      ...(data.ddcId !== undefined ? { ddcId: data.ddcId } : {}),
     },
   });
   revalidatePath(`/ordenes-venta/${salesOrderId}`);
@@ -155,7 +167,7 @@ async function completeSalesOrder__impl(salesOrderId: string) {
           ),
         ]);
         await prisma.activity.create({
-          data: { workspaceId: order.workspaceId, leadId: order.leadId, type: "AUTHORIZATION_REQUESTED", description: `Autorización requerida: ${triggers.map((t) => t.trigger).join(", ")}`, metadata: { salesOrderId } },
+          data: { workspaceId: order.workspaceId, leadId: order.leadId, type: "AUTHORIZATION_REQUESTED", description: `Autorización requerida: ${triggers.map((t) => t.detail).join("; ")}`, metadata: { salesOrderId } },
         });
       }
       throw new UserError("Esta venta requiere autorización de un Administrador antes de completarse.");
@@ -236,6 +248,9 @@ async function cancelSalesOrder__impl(salesOrderId: string, reason: string) {
   await assertOwns("salesOrder", salesOrderId, ctx0.workspace.id);
   if (!reason.trim()) throw new UserError("Cancelar una orden de venta requiere un motivo.");
   const ctx = await requireAdmin();
+  const current = await prisma.salesOrder.findUnique({ where: { id: salesOrderId }, select: { status: true } });
+  if (current?.status === "COMPLETADA") throw new UserError("Una venta completada no se puede cancelar.");
+  if (current?.status === "CANCELADA") throw new UserError("Esta orden ya está cancelada.");
   const order = await prisma.salesOrder.update({
     where: { id: salesOrderId },
     data: { status: "CANCELADA", cancelledAt: new Date(), cancellationReason: reason.trim() },

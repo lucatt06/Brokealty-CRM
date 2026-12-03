@@ -54,11 +54,15 @@ type DdcInput = {
   isCashPayment?: boolean;
 };
 
-export async function createOrUpdateDdc(ddcId: string | null, leadId: string, workspaceId: string, data: DdcInput) {
+/** `linkSalesOrderId`: si se crea desde una orden de venta, queda vinculada a esa orden. */
+async function createOrUpdateDdc__impl(ddcId: string | null, leadId: string, workspaceId: string, data: DdcInput, linkSalesOrderId?: string) {
   const ctx = await requireCtx();
   assertWorkspace(ctx, workspaceId);
   await assertOwns("lead", leadId, workspaceId);
   await assertOwns("ddc", ddcId, workspaceId);
+  await assertOwns("salesOrder", linkSalesOrderId, workspaceId);
+  if (!data.fullLegalName?.trim()) throw new UserError("Indica el nombre legal completo.");
+  if (!data.idDocumentNumber?.trim()) throw new UserError("Indica el número de documento.");
   const riskLevel = await calculateRiskLevel(workspaceId, data);
   const isHighRisk = riskLevel === "ALTO";
 
@@ -79,15 +83,21 @@ export async function createOrUpdateDdc(ddcId: string | null, leadId: string, wo
     status: isHighRisk ? ("EN_REVISION" as const) : ("PENDIENTE" as const),
   };
 
+  let id = ddcId;
   if (ddcId) {
     await prisma.customerDueDiligence.update({ where: { id: ddcId }, data: payload });
   } else {
-    await prisma.customerDueDiligence.create({ data: { workspaceId, leadId, ...payload } });
+    id = (await prisma.customerDueDiligence.create({ data: { workspaceId, leadId, ...payload }, select: { id: true } })).id;
     await prisma.activity.create({
       data: { workspaceId, leadId, type: "NOTE_ADDED", description: "Debida Diligencia del Cliente creada" },
     });
   }
+  if (linkSalesOrderId && id) {
+    await prisma.salesOrder.updateMany({ where: { id: linkSalesOrderId, leadId, workspaceId }, data: { ddcId: id } });
+    revalidatePath(`/ordenes-venta/${linkSalesOrderId}`);
+  }
   revalidatePath(`/leads/${leadId}`);
+  return { id };
 }
 
 async function approveDdc__impl(ddcId: string, notes?: string) {
@@ -122,5 +132,6 @@ async function rejectDdc__impl(ddcId: string, reason: string) {
 }
 
 // ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createOrUpdateDdc(...args: Parameters<typeof createOrUpdateDdc__impl>) { return safeAction(() => createOrUpdateDdc__impl(...args)); }
 export async function approveDdc(...args: Parameters<typeof approveDdc__impl>) { return safeAction(() => approveDdc__impl(...args)); }
 export async function rejectDdc(...args: Parameters<typeof rejectDdc__impl>) { return safeAction(() => rejectDdc__impl(...args)); }

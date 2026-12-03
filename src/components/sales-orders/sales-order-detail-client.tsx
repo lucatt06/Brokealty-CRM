@@ -64,6 +64,35 @@ const STATUS_CFG: Record<Order["status"], { label: string; cls: string }> = {
 const PAYMENT_LABELS: Record<string, string> = { CONTADO: "Contado", FINANCIAMIENTO_BANCARIO: "Financiamiento bancario", MIXTO: "Mixto", OTRO: "Otro" };
 const DDC_STATUS_LABELS: Record<string, string> = { PENDIENTE: "Pendiente", EN_REVISION: "En revisión", APROBADO: "Aprobado", RECHAZADO: "Rechazado" };
 const OP_DOC_TYPES: OperationDocumentType[] = ["CEDULA", "PASAPORTE", "CONTRATO", "COMPROBANTE_PAGO", "DDC_SOPORTE", "TITULO_PROPIEDAD", "CERTIFICACION_TITULO", "OTRO"];
+const OP_DOC_LABEL: Record<string, string> = {
+  CEDULA: "Cédula", PASAPORTE: "Pasaporte", CONTRATO: "Contrato", COMPROBANTE_PAGO: "Comprobante de pago",
+  DDC_SOPORTE: "Soporte de debida diligencia", TITULO_PROPIEDAD: "Título de propiedad", CERTIFICACION_TITULO: "Certificación de título", OTRO: "Otro",
+};
+const ID_DOC_LABEL: Record<string, string> = { CEDULA: "Cédula", PASAPORTE: "Pasaporte", RNC: "RNC", OTRO: "Otro" };
+const RISK_LABEL: Record<string, string> = { BAJO: "Bajo", MEDIO: "Medio", ALTO: "Alto" };
+const AUTH_TRIGGER_LABEL: Record<string, string> = {
+  BELOW_MINIMUM_PRICE: "Precio por debajo del mínimo", DISCOUNT_THRESHOLD: "Descuento mayor al permitido",
+  FINANCED_SALE: "Venta financiada", HIGH_VALUE: "Monto alto", MANUAL: "Manual",
+};
+const AUTH_STATUS_LABEL: Record<string, string> = { PENDIENTE: "Pendiente", APROBADA: "Aprobada", RECHAZADA: "Rechazada" };
+const CONTRACT_STATUS_LABEL: Record<string, string> = { GENERADO: "Generado", ENVIADO: "Enviado", FIRMADO: "Firmado", ANULADO: "Anulado" };
+const PROCEDURE_LABEL: Record<string, string> = {
+  LEGALIZACION_CONTRATO: "Legalización de contrato", CERTIFICACION_ESTATUS_JURIDICO: "Certificación de estatus jurídico",
+  IMPUESTO_TRANSFERENCIA: "Impuesto de transferencia", TRANSFERENCIA_TITULO: "Transferencia de título",
+  ENTREGA_LLAVES: "Entrega de llaves", OTRO: "Otro",
+};
+
+/** Ejecuta una Server Action, muestra el error real si falla y refresca si sale bien. */
+async function runAction(fn: () => Promise<unknown>, onOk?: () => void): Promise<boolean> {
+  try {
+    unwrap(await fn());
+    onOk?.();
+    return true;
+  } catch (e) {
+    window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.");
+    return false;
+  }
+}
 
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
@@ -83,6 +112,7 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
   }
 
   async function handleComplete() {
+    if (!window.confirm("¿Completar la venta? La propiedad quedará como vendida/alquilada, el negocio como ganado y se calculará la comisión.")) return;
     setCompleting(true);
     setCompleteError(null);
     try {
@@ -90,6 +120,8 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
       router.refresh();
     } catch (e) {
       setCompleteError(e instanceof Error ? e.message : "No se pudo completar la venta.");
+      // Completar puede haber creado una solicitud de autorización: mostrarla sin recargar.
+      router.refresh();
     } finally {
       setCompleting(false);
     }
@@ -100,14 +132,13 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="h-12 flex items-center gap-3 border-b border-border bg-card px-3 shrink-0">
-        <button onClick={() => router.push("/ordenes-venta")} className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0">
+        <button onClick={() => router.push("/negocios")} title="Volver a Negocios" className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0">
           <ArrowLeft className="h-4 w-4" />
         </button>
         <h1 className="text-[14px] font-semibold text-foreground truncate">{order.orderNumber}</h1>
         <Badge className={cn("text-[11px] border font-medium shrink-0", STATUS_CFG[order.status].cls)}>{STATUS_CFG[order.status].label}</Badge>
         {!isFinal && (
           <div className="ml-auto flex items-center gap-2">
-            {completeError && <span className="text-[11px] text-destructive max-w-[360px] truncate" title={completeError}>{completeError}</span>}
             <Button size="sm" onClick={handleComplete} disabled={completing} className="h-8 text-xs">
               {completing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Completar venta"}
             </Button>
@@ -115,6 +146,14 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
         )}
       </div>
 
+      {completeError && (
+        <div data-testid="complete-error" className="px-4 py-2 text-[12px] text-red-700 bg-red-50 border-b border-red-200">{completeError}</div>
+      )}
+      {order.status === "COMPLETADA" && (
+        <div className="px-4 py-2 text-[12px] text-green-800 bg-green-50 border-b border-green-200">
+          Venta completada: la propiedad quedó como vendida/alquilada, el negocio como ganado y se calculó la comisión (si hay una regla activa en Comisiones).
+        </div>
+      )}
       <div className="flex flex-1 overflow-hidden">
         {/* Columna 1 */}
         <div className="w-[320px] shrink-0 border-r border-border bg-white overflow-y-auto">
@@ -141,7 +180,7 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
         <div className="flex-1 overflow-y-auto bg-[#F5F5F5] p-6 space-y-4">
           <DdcCard order={order} leadDdcs={leadDdcs} canManage={canManage} open={section.has("ddc")} onToggle={() => toggle("ddc")} workspaceId={workspaceId} />
           {order.authorizations.length > 0 && (
-            <AuthorizationCard authorizations={order.authorizations} canManage={canManage} open={section.has("autorizacion")} onToggle={() => toggle("autorizacion")} />
+            <AuthorizationCard authorizations={order.authorizations} isFinal={isFinal} canManage={canManage} open={section.has("autorizacion")} onToggle={() => toggle("autorizacion")} />
           )}
           <ContractCard order={order} templates={templates} open={section.has("contrato")} onToggle={() => toggle("contrato")} />
           <DocumentsCard order={order} open={section.has("documentos")} onToggle={() => toggle("documentos")} workspaceId={workspaceId} />
@@ -179,15 +218,25 @@ function TermsSection({ order, canEdit }: { order: Order; canEdit: boolean }) {
   const [installments, setInstallments] = useState(order.installments != null ? String(order.installments) : "");
   const [conditionsText, setConditionsText] = useState(order.conditionsText ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSave() {
+    if (!(Number(salePrice) > 0)) { setError("Indica un precio mayor que 0."); return; }
     setSaving(true);
-    unwrap(await updateSalesOrderTerms(order.id, {
-      salePrice: Number(salePrice), currency: order.currency, paymentMethod,
-      downPayment: downPayment ? Number(downPayment) : null, installments: installments ? Number(installments) : null,
-      conditionsText: conditionsText || null,
-    }));
-    setSaving(false); setEditing(false); router.refresh();
+    setError("");
+    try {
+      unwrap(await updateSalesOrderTerms(order.id, {
+        salePrice: Number(salePrice), currency: order.currency, paymentMethod,
+        downPayment: downPayment ? Number(downPayment) : null, installments: installments ? Number(installments) : null,
+        conditionsText: conditionsText || null,
+      }));
+      setEditing(false);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudieron guardar los términos.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -198,13 +247,15 @@ function TermsSection({ order, canEdit }: { order: Order; canEdit: boolean }) {
       </div>
       {editing ? (
         <div className="space-y-2">
-          <input type="number" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5" placeholder="Precio" />
+          <label className="block text-[10.5px] text-muted-foreground">Precio de venta ({order.currency})</label>
+          <input type="number" aria-label="Precio de venta" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5" placeholder="Precio" />
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as SalesPaymentMethod)} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5 bg-white">
             {Object.entries(PAYMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <input type="number" value={downPayment} onChange={(e) => setDownPayment(e.target.value)} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5" placeholder="Inicial" />
           <input type="number" value={installments} onChange={(e) => setInstallments(e.target.value)} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5" placeholder="Cuotas" />
           <textarea value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} rows={2} className="w-full text-[12px] border border-border rounded-md px-2 py-1.5 resize-none" placeholder="Condiciones" />
+          {error && <p className="text-[11px] text-red-500">{error}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={handleSave} disabled={saving} className="h-7 text-xs flex-1">{saving ? "Guardando…" : "Guardar"}</Button>
             <button onClick={() => setEditing(false)} className="text-[11px] text-muted-foreground px-2">Cancelar</button>
@@ -216,6 +267,7 @@ function TermsSection({ order, canEdit }: { order: Order; canEdit: boolean }) {
           <p className="text-[11px] text-muted-foreground">{PAYMENT_LABELS[order.paymentMethod]}</p>
           {order.downPayment != null && <p className="text-[11px] text-muted-foreground">Inicial: {formatCurrency(order.downPayment, order.currency === "USD" ? "USD" : "DOP")}</p>}
           {order.installments != null && <p className="text-[11px] text-muted-foreground">{order.installments} cuotas</p>}
+          {order.conditionsText && <p className="text-[11px] text-muted-foreground whitespace-pre-wrap">{order.conditionsText}</p>}
         </div>
       )}
     </div>
@@ -230,8 +282,9 @@ function CancelOrderBox({ orderId, onDone }: { orderId: string; onDone: () => vo
   async function handleCancel() {
     if (!reason.trim()) return;
     setSaving(true);
-    unwrap(await cancelSalesOrder(orderId, reason));
-    setSaving(false); setOpen(false); onDone();
+    const ok = await runAction(() => cancelSalesOrder(orderId, reason));
+    setSaving(false);
+    if (ok) { setOpen(false); onDone(); }
   }
 
   return (
@@ -263,13 +316,18 @@ function DdcCard({ order, leadDdcs, canManage, open, onToggle, workspaceId }: {
 
   async function handleApprove() {
     if (!ddc) return;
-    setBusy(true); unwrap(await approveDdc(ddc.id)); setBusy(false); router.refresh();
+    setBusy(true); await runAction(() => approveDdc(ddc.id), () => router.refresh()); setBusy(false);
   }
   async function handleReject() {
     if (!ddc) return;
     const reason = prompt("Motivo del rechazo:");
-    if (!reason) return;
-    setBusy(true); unwrap(await rejectDdc(ddc.id, reason)); setBusy(false); router.refresh();
+    if (!reason?.trim()) return;
+    setBusy(true); await runAction(() => rejectDdc(ddc.id, reason), () => router.refresh()); setBusy(false);
+  }
+  async function linkDdc(id: string) {
+    setBusy(true);
+    await runAction(() => updateSalesOrderTerms(order.id, { salePrice: order.salePrice, currency: order.currency, paymentMethod: order.paymentMethod, ddcId: id }), () => router.refresh());
+    setBusy(false);
   }
 
   const statusCls = ddc?.status === "APROBADO" ? "bg-green-100 text-green-700 border-green-300"
@@ -286,21 +344,22 @@ function DdcCard({ order, leadDdcs, canManage, open, onToggle, workspaceId }: {
           {leadDdcs.length > 0 && (
             <div className="mb-2 space-y-1">
               {leadDdcs.map((d) => (
-                <button key={d.id} onClick={async () => { setBusy(true); unwrap(await updateSalesOrderTerms(order.id, { salePrice: order.salePrice, currency: order.currency, paymentMethod: order.paymentMethod, ddcId: d.id })); setBusy(false); router.refresh(); }}
+                <button key={d.id} onClick={() => linkDdc(d.id)} disabled={busy}
                   className="w-full text-left text-[12px] border border-border rounded-md px-2.5 py-1.5 hover:bg-muted transition-colors">
-                  {d.fullLegalName} — {DDC_STATUS_LABELS[d.status]}
+                  Usar: {d.fullLegalName} — {DDC_STATUS_LABELS[d.status]}
                 </button>
               ))}
             </div>
           )}
           <Button size="sm" variant="outline" onClick={() => setCreating(true)} disabled={busy} className="h-7 text-xs">Nueva Debida Diligencia</Button>
-          {creating && <NewDdcForm leadId={order.lead.id} workspaceId={workspaceId} onDone={() => { setCreating(false); router.refresh(); }} onCancel={() => setCreating(false)} />}
+          {creating && <NewDdcForm leadId={order.lead.id} salesOrderId={order.id} defaultName={`${order.lead.firstName} ${order.lead.lastName ?? ""}`.trim()} workspaceId={workspaceId} onDone={() => { setCreating(false); router.refresh(); }} onCancel={() => setCreating(false)} />}
         </div>
       ) : (
         <div className="space-y-1.5 text-[12px]">
           <p><span className="text-muted-foreground">Nombre:</span> {ddc.fullLegalName}</p>
-          <p><span className="text-muted-foreground">Documento:</span> {ddc.idDocumentType} {ddc.idDocumentNumber}</p>
-          {ddc.riskLevel && <p className="flex items-center gap-1.5"><span className="text-muted-foreground">Riesgo:</span> <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", riskCls)}>{ddc.riskLevel}</span></p>}
+          <p><span className="text-muted-foreground">Documento:</span> {ID_DOC_LABEL[ddc.idDocumentType] ?? ddc.idDocumentType} {ddc.idDocumentNumber}</p>
+          {ddc.riskLevel && <p className="flex items-center gap-1.5"><span className="text-muted-foreground">Riesgo:</span> <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", riskCls)}>{RISK_LABEL[ddc.riskLevel] ?? ddc.riskLevel}</span></p>}
+          {!canManage && ddc.status !== "APROBADO" && <p className="text-amber-700">Un Administrador debe aprobarla antes de completar la venta.</p>}
           {ddc.isPep && <p className="text-red-600 font-medium">Persona Expuesta Políticamente</p>}
           {ddc.rejectionReason && <p className="text-red-600">Rechazada: {ddc.rejectionReason}</p>}
           {canManage && ddc.status !== "APROBADO" && ddc.status !== "RECHAZADO" && (
@@ -315,18 +374,26 @@ function DdcCard({ order, leadDdcs, canManage, open, onToggle, workspaceId }: {
   );
 }
 
-function NewDdcForm({ leadId, workspaceId, onDone, onCancel }: { leadId: string; workspaceId: string; onDone: () => void; onCancel: () => void }) {
-  const [fullLegalName, setFullLegalName] = useState("");
+function NewDdcForm({ leadId, salesOrderId, defaultName, workspaceId, onDone, onCancel }: { leadId: string; salesOrderId: string; defaultName: string; workspaceId: string; onDone: () => void; onCancel: () => void }) {
+  const [fullLegalName, setFullLegalName] = useState(defaultName);
   const [idDocumentType, setIdDocumentType] = useState<IdDocumentType>("CEDULA");
   const [idDocumentNumber, setIdDocumentNumber] = useState("");
   const [isPep, setIsPep] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit() {
-    if (!fullLegalName.trim() || !idDocumentNumber.trim()) return;
+    if (!fullLegalName.trim() || !idDocumentNumber.trim()) { setError("Completa el nombre legal y el número de documento."); return; }
     setSaving(true);
-    await createOrUpdateDdc(null, leadId, workspaceId, { idDocumentType, idDocumentNumber, fullLegalName, isPep });
-    setSaving(false); onDone();
+    setError("");
+    try {
+      // Queda vinculada a esta orden automáticamente.
+      unwrap(await createOrUpdateDdc(null, leadId, workspaceId, { idDocumentType, idDocumentNumber, fullLegalName, isPep }, salesOrderId));
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo crear la Debida Diligencia.");
+      setSaving(false);
+    }
   }
 
   return (
@@ -341,6 +408,7 @@ function NewDdcForm({ leadId, workspaceId, onDone, onCancel }: { leadId: string;
       <label className="flex items-center gap-1.5 text-[12px]">
         <input type="checkbox" checked={isPep} onChange={(e) => setIsPep(e.target.checked)} /> Persona Expuesta Políticamente
       </label>
+      {error && <p className="text-[11px] text-red-500">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={handleSubmit} disabled={saving} className="h-7 text-xs flex-1">{saving ? "Guardando…" : "Crear"}</Button>
         <button onClick={onCancel} className="text-[11px] text-muted-foreground px-2">Cancelar</button>
@@ -350,17 +418,17 @@ function NewDdcForm({ leadId, workspaceId, onDone, onCancel }: { leadId: string;
 }
 
 // ── Autorización ──
-function AuthorizationCard({ authorizations, canManage, open, onToggle }: { authorizations: Authorization[]; canManage: boolean; open: boolean; onToggle: () => void }) {
+function AuthorizationCard({ authorizations, isFinal, canManage, open, onToggle }: { authorizations: Authorization[]; isFinal: boolean; canManage: boolean; open: boolean; onToggle: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleApprove(id: string) {
-    setBusy(true); unwrap(await approveAuthorization(id)); setBusy(false); router.refresh();
+    setBusy(true); await runAction(() => approveAuthorization(id), () => router.refresh()); setBusy(false);
   }
   async function handleReject(id: string) {
     const notes = prompt("Motivo del rechazo:");
-    if (!notes) return;
-    setBusy(true); unwrap(await rejectAuthorization(id, notes)); setBusy(false); router.refresh();
+    if (!notes?.trim()) return;
+    setBusy(true); await runAction(() => rejectAuthorization(id, notes), () => router.refresh()); setBusy(false);
   }
 
   return (
@@ -369,10 +437,10 @@ function AuthorizationCard({ authorizations, canManage, open, onToggle }: { auth
         {authorizations.map((a) => (
           <div key={a.id} className="border border-border rounded-lg p-2.5 text-[12px]">
             <div className="flex items-center justify-between mb-1">
-              <span className="font-semibold">{a.trigger.replace(/_/g, " ")}</span>
+              <span className="font-semibold">{AUTH_TRIGGER_LABEL[a.trigger] ?? a.trigger}</span>
               <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded",
                 a.status === "APROBADA" ? "bg-green-100 text-green-700" : a.status === "RECHAZADA" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700")}>
-                {a.status}
+                {AUTH_STATUS_LABEL[a.status] ?? a.status}
               </span>
             </div>
             {a.triggerDetail && <p className="text-muted-foreground">{a.triggerDetail}</p>}
@@ -386,6 +454,12 @@ function AuthorizationCard({ authorizations, canManage, open, onToggle }: { auth
             )}
           </div>
         ))}
+        {!isFinal && !canManage && authorizations.some((a) => a.status === "PENDIENTE") && (
+          <p className="text-[11.5px] text-amber-700">Esperando que un Administrador apruebe la venta. Luego pulsa &quot;Completar venta&quot; otra vez.</p>
+        )}
+        {!isFinal && authorizations.some((a) => a.status === "APROBADA") && !authorizations.some((a) => a.status === "PENDIENTE") && (
+          <p className="text-[11.5px] text-green-700">Autorizada: ya puedes pulsar &quot;Completar venta&quot;.</p>
+        )}
       </div>
     </SectionShell>
   );
@@ -400,29 +474,34 @@ function ContractCard({ order, templates, open, onToggle }: { order: Order; temp
   async function handleGenerate() {
     if (!templateId) return;
     setBusy(true);
-    unwrap(await generateContract(order.id, templateId));
-    setBusy(false); router.refresh();
+    await runAction(() => generateContract(order.id, templateId), () => router.refresh());
+    setBusy(false);
+  }
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true);
+    await runAction(fn, () => router.refresh());
+    setBusy(false);
   }
 
   return (
     <SectionShell title="Contrato" icon={FileText} open={open} onToggle={onToggle}>
       <div className="space-y-2">
         {order.contracts.map((c) => (
-          <div key={c.id} className="flex items-center justify-between border border-border rounded-lg p-2.5 text-[12px]">
+          <div key={c.id} data-contract={c.status} className="flex items-center justify-between border border-border rounded-lg p-2.5 text-[12px]">
             <div>
               <p className="font-medium">{c.template?.name ?? "Contrato"}</p>
-              <p className="text-muted-foreground">{c.status} · {fmtDate(c.createdAt)}</p>
+              <p className="text-muted-foreground">{CONTRACT_STATUS_LABEL[c.status] ?? c.status} · {fmtDate(c.createdAt)}</p>
             </div>
             <div className="flex items-center gap-2">
-              {c.documentUrl && <a href={c.documentUrl} target="_blank" rel="noreferrer" className="text-primary"><FileDown className="h-4 w-4" /></a>}
+              {c.documentUrl ? <a href={c.documentUrl} target="_blank" rel="noreferrer" title="Descargar PDF" className="text-primary"><FileDown className="h-4 w-4" /></a> : <span className="text-[10.5px] text-amber-600" title="No se pudo generar el PDF (revisa el almacenamiento de archivos)">Sin PDF</span>}
               {c.status === "GENERADO" && (
-                <button onClick={async () => { setBusy(true); await markContractSent(c.id); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-primary hover:underline">Marcar enviado</button>
+                <button onClick={() => act(() => markContractSent(c.id))} disabled={busy} className="text-[11px] text-primary hover:underline">Marcar enviado</button>
               )}
               {(c.status === "GENERADO" || c.status === "ENVIADO") && (
-                <button onClick={async () => { setBusy(true); unwrap(await markContractSigned(c.id)); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-green-700 hover:underline">Marcar firmado</button>
+                <button onClick={() => { if (confirm("¿Marcar como firmado? Un contrato firmado ya no se puede modificar (solo anular).")) act(() => markContractSigned(c.id)); }} disabled={busy} className="text-[11px] text-green-700 hover:underline">Marcar firmado</button>
               )}
               {c.status !== "ANULADO" && (
-                <button onClick={async () => { setBusy(true); unwrap(await voidContract(c.id)); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-destructive hover:underline">Anular</button>
+                <button onClick={() => { if (confirm("¿Anular este contrato?")) act(() => voidContract(c.id)); }} disabled={busy} className="text-[11px] text-destructive hover:underline">Anular</button>
               )}
             </div>
           </div>
@@ -455,9 +534,9 @@ function DocumentsCard({ order, open, onToggle, workspaceId }: { order: Order; o
     setUploading(true);
     const fd = new FormData();
     fd.set("file", file);
-    unwrap(await createOperationDocument(fd, { workspaceId, type, name, salesOrderId: order.id, leadId: order.lead.id }));
-    setUploading(false); setFile(null); setName("");
-    router.refresh();
+    const ok = await runAction(() => createOperationDocument(fd, { workspaceId, type, name, salesOrderId: order.id, leadId: order.lead.id }));
+    setUploading(false);
+    if (ok) { setFile(null); setName(""); router.refresh(); }
   }
 
   return (
@@ -466,17 +545,17 @@ function DocumentsCard({ order, open, onToggle, workspaceId }: { order: Order; o
         {order.documents.map((d) => (
           <a key={d.id} href={d.url} target="_blank" rel="noreferrer" className="flex items-center justify-between border border-border rounded-lg p-2.5 text-[12px] hover:bg-muted/40">
             <span>{d.name}</span>
-            <span className="text-muted-foreground">{d.type.replace(/_/g, " ")}</span>
+            <span className="text-muted-foreground">{OP_DOC_LABEL[d.type] ?? d.type}</span>
           </a>
         ))}
         <div className="flex flex-col gap-2 border-t border-border pt-2">
           <div className="grid grid-cols-2 gap-2">
             <select value={type} onChange={(e) => setType(e.target.value as OperationDocumentType)} className="text-[12px] border border-border rounded-md px-2 py-1.5 bg-white">
-              {OP_DOC_TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
+              {OP_DOC_TYPES.map((t) => <option key={t} value={t}>{OP_DOC_LABEL[t]}</option>)}
             </select>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" className="text-[12px] border border-border rounded-md px-2 py-1.5" />
           </div>
-          <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-[11px]" />
+          <input type="file" aria-label="Archivo" key={order.documents.length} accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-[11px]" />
           <Button size="sm" onClick={handleUpload} disabled={uploading || !file || !name.trim()} className="h-7 text-xs">{uploading ? "Subiendo…" : "Subir documento"}</Button>
         </div>
       </div>
@@ -488,13 +567,11 @@ function DocumentsCard({ order, open, onToggle, workspaceId }: { order: Order; o
 function ProceduresCard({ procedures, users, open, onToggle }: { procedures: Procedure[]; users: { id: string; name: string }[]; open: boolean; onToggle: () => void }) {
   const router = useRouter();
 
-  async function handleStatusChange(id: string, status: ProcedureStatus) {
-    await updateProcedureStatus(id, status);
-    router.refresh();
+  function handleStatusChange(id: string, status: ProcedureStatus) {
+    return runAction(() => updateProcedureStatus(id, status), () => router.refresh());
   }
-  async function handleAssign(id: string, userId: string) {
-    await assignProcedure(id, userId || null);
-    router.refresh();
+  function handleAssign(id: string, userId: string) {
+    return runAction(() => assignProcedure(id, userId || null), () => router.refresh());
   }
 
   if (procedures.length === 0) {
@@ -509,9 +586,9 @@ function ProceduresCard({ procedures, users, open, onToggle }: { procedures: Pro
     <SectionShell title="Trámites post-venta" icon={ClipboardList} open={open} onToggle={onToggle}>
       <div className="space-y-2">
         {procedures.map((p) => (
-          <div key={p.id} className="flex items-center justify-between border border-border rounded-lg p-2.5 text-[12px]">
+          <div key={p.id} data-procedure={p.type} className="flex items-center justify-between border border-border rounded-lg p-2.5 text-[12px]">
             <div>
-              <p className="font-medium">{p.type.replace(/_/g, " ")}</p>
+              <p className="font-medium">{PROCEDURE_LABEL[p.type] ?? p.type}</p>
               {p.dueDate && <p className="text-muted-foreground">Vence {fmtDate(p.dueDate)}</p>}
             </div>
             <div className="flex items-center gap-2">

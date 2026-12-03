@@ -111,9 +111,11 @@ async function generateContract__impl(salesOrderId: string, templateId: string) 
   return { contractId: contract.id };
 }
 
-export async function markContractSent(contractId: string) {
+async function markContractSent__impl(contractId: string) {
   const ctx = await requireCtx();
   await assertOwns("contract", contractId, ctx.workspace.id);
+  const current = await prisma.contract.findUnique({ where: { id: contractId }, select: { status: true } });
+  if (current?.status !== "GENERADO") throw new UserError("Solo se puede marcar como enviado un contrato recién generado.");
   const contract = await prisma.contract.update({ where: { id: contractId }, data: { status: "ENVIADO", sentAt: new Date() }, select: { salesOrderId: true } });
   revalidatePath(`/ordenes-venta/${contract.salesOrderId}`);
 }
@@ -135,8 +137,10 @@ async function markContractSigned__impl(contractId: string) {
 }
 
 async function voidContract__impl(contractId: string) {
-  const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
+  const ctx = await requireAdminCtx("Solo un Administrador puede anular contratos.");
   await assertOwns("contract", contractId, ctx.workspace.id);
+  const current = await prisma.contract.findUnique({ where: { id: contractId }, select: { status: true } });
+  if (current?.status === "ANULADO") throw new UserError("Este contrato ya está anulado.");
   const contract = await prisma.contract.update({ where: { id: contractId }, data: { status: "ANULADO" }, select: { salesOrderId: true } });
   revalidatePath(`/ordenes-venta/${contract.salesOrderId}`);
 }
@@ -147,5 +151,6 @@ export async function updateContractTemplate(...args: Parameters<typeof updateCo
 export async function toggleContractTemplateActive(...args: Parameters<typeof toggleContractTemplateActive__impl>) { return safeAction(() => toggleContractTemplateActive__impl(...args)); }
 export async function deleteContractTemplate(...args: Parameters<typeof deleteContractTemplate__impl>) { return safeAction(() => deleteContractTemplate__impl(...args)); }
 export async function generateContract(...args: Parameters<typeof generateContract__impl>) { return safeAction(() => generateContract__impl(...args)); }
+export async function markContractSent(...args: Parameters<typeof markContractSent__impl>) { return safeAction(() => markContractSent__impl(...args)); }
 export async function markContractSigned(...args: Parameters<typeof markContractSigned__impl>) { return safeAction(() => markContractSigned__impl(...args)); }
 export async function voidContract(...args: Parameters<typeof voidContract__impl>) { return safeAction(() => voidContract__impl(...args)); }
