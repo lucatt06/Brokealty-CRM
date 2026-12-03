@@ -143,10 +143,10 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
   }
 
   return (
-    <ModalShell icon={Calendar} title="Appointment Booking" subtitle="Define the logic for booking an appointment" onClose={onClose}
+    <ModalShell icon={Calendar} title="Agendar citas" subtitle="Define cómo se agendan las citas" onClose={onClose}
       footer={
         <>
-          {hasExisting ? <Button variant="outline" size="sm" onClick={onRemove} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Remove</Button> : <div />}
+          {hasExisting ? <Button variant="outline" size="sm" onClick={onRemove} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Quitar</Button> : <div />}
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
             <Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button>
@@ -161,12 +161,12 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
           </p>
         </div>
         <div>
-          <FieldLabel>Minimum notice (hours)</FieldLabel>
+          <FieldLabel>Anticipación mínima (horas)</FieldLabel>
           <FieldHint>La IA no ofrecerá horarios con menos de este tiempo de anticipación.</FieldHint>
           <TextInput type="number" min={0} value={minNoticeHours} onChange={(e) => setMinNoticeHours(Number(e.target.value))} className="w-28 mt-1.5" />
         </div>
         <div>
-          <FieldLabel>Confirmation message</FieldLabel>
+          <FieldLabel>Mensaje de confirmación</FieldLabel>
           <FieldHint>Mensaje que el bot enviará al confirmar la cita.</FieldHint>
           <TextArea rows={3} value={confirmationMessage} onChange={(e) => setConfirmationMessage(e.target.value)} className="mt-1.5" />
         </div>
@@ -175,23 +175,23 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
           <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
             <input type="checkbox" checked={onlySendBookingLink} onChange={(e) => setOnlySendBookingLink(e.target.checked)} className="accent-primary h-3.5 w-3.5 mt-0.5" />
             <span>
-              Don&apos;t book appointment (only send the booking link)
-              <span className="block text-[11px] font-normal text-gray-400">Selecting this will stop the bot from booking the appointment and directly send the booking link to the contact</span>
+              No agendar la cita (solo enviar el enlace para agendar)
+              <span className="block text-[11px] font-normal text-gray-400">El bot no agendará la cita: enviará al contacto el enlace para que agende</span>
             </span>
           </label>
           <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
             <input type="checkbox" checked={pauseAfterBooking} onChange={(e) => setPauseAfterBooking(e.target.checked)} className="accent-primary h-3.5 w-3.5 mt-0.5" />
             <span>
-              Pause bot responses after booking
-              <span className="block text-[11px] font-normal text-gray-400">Disable further bot responses after an appointment is successfully booked</span>
+              Pausar el bot después de agendar
+              <span className="block text-[11px] font-normal text-gray-400">Detener las respuestas del bot cuando se agende una cita</span>
             </span>
           </label>
           <div>
             <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
               <input type="checkbox" checked={triggerWorkflowAfterBooking} onChange={(e) => setTriggerWorkflowAfterBooking(e.target.checked)} className="accent-primary h-3.5 w-3.5 mt-0.5" />
               <span>
-                Trigger workflow after booking
-                <span className="block text-[11px] font-normal text-gray-400">Execute specified workflows on successful appointment booking</span>
+                Disparar automatización después de agendar
+                <span className="block text-[11px] font-normal text-gray-400">Ejecutar automatizaciones al agendar una cita</span>
               </span>
             </label>
             {triggerWorkflowAfterBooking && (
@@ -199,7 +199,7 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
                 <DropdownMenuTrigger asChild>
                   <button className="w-full flex flex-wrap items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2 min-h-[38px] text-left mt-2 ml-5">
                     {workflowIds.length === 0
-                      ? <span className="text-[12.5px] text-gray-300">Select one or more workflows</span>
+                      ? <span className="text-[12.5px] text-gray-300">Elige una o más automatizaciones</span>
                       : workflowIds.map((id) => (
                         <span key={id} className="text-[11px] bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">{workflows.find((w) => w.id === id)?.name ?? id}</span>
                       ))}
@@ -226,15 +226,15 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
             <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
               <input type="checkbox" checked={transferAfterBooking} onChange={(e) => setTransferAfterBooking(e.target.checked)} className="accent-primary h-3.5 w-3.5 mt-0.5" />
               <span>
-                Transfer Employee post appointment booking
-                <span className="block text-[11px] font-normal text-gray-400">Transfer to a specified Employee on successful appointment booking</span>
+                Transferir a otro agente después de agendar
+                <span className="block text-[11px] font-normal text-gray-400">Transferir a otro agente al agendar la cita</span>
               </span>
             </label>
             {transferAfterBooking && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="w-full flex items-center justify-between border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-left mt-2 ml-5">
-                    <span className={transferToAgentId ? "text-gray-800" : "text-gray-300"}>{otherAgents.find((a) => a.id === transferToAgentId)?.name ?? "Select Employee"}</span>
+                    <span className={transferToAgentId ? "text-gray-800" : "text-gray-300"}>{otherAgents.find((a) => a.id === transferToAgentId)?.name ?? "Elegir agente"}</span>
                     <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                   </button>
                 </DropdownMenuTrigger>
@@ -251,15 +251,15 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
           <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
             <Toggle value={allowCancellation} onChange={setAllowCancellation} />
             <span>
-              Allow bot to cancel the appointment
-              <span className="block text-[11px] font-normal text-gray-400">Enable this option to allow the AI bot to cancel any existing appointments. Any appointments can be cancelled by the bot based on the appointment&apos;s setting.</span>
+              Permitir que el bot cancele citas
+              <span className="block text-[11px] font-normal text-gray-400">Permite que el bot cancele citas existentes, según la configuración de cada cita.</span>
             </span>
           </label>
           <label className="flex items-start gap-2 text-[12.5px] font-medium text-gray-700">
             <Toggle value={allowRescheduling} onChange={setAllowRescheduling} />
             <span>
-              Allow bot to reschedule the appointment
-              <span className="block text-[11px] font-normal text-gray-400">Enable this option to allow the AI bot to reschedule any existing appointments. Any appointments can be rescheduled by the bot based on the appointment&apos;s setting.</span>
+              Permitir que el bot reprograme citas
+              <span className="block text-[11px] font-normal text-gray-400">Permite que el bot reprograme citas existentes, según la configuración de cada cita.</span>
             </span>
           </label>
         </div>
@@ -268,7 +268,7 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
           <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2.5">
             <Info className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
             <p className="text-[11px] text-amber-800 leading-relaxed">
-              <span className="font-semibold">Note:</span> Asegúrate de que tu prompt no incluya instrucciones como &quot;No puedo ayudarte con cancelaciones o reprogramaciones&quot; cuando actives estas funciones, ya que puede confundir al bot.
+              <span className="font-semibold">Nota:</span> Asegúrate de que tu prompt no incluya instrucciones como &quot;No puedo ayudarte con cancelaciones o reprogramaciones&quot; cuando actives estas funciones, ya que puede confundir al bot.
             </p>
           </div>
         )}
@@ -287,7 +287,7 @@ export function TriggerWorkflowModal({ initial, workflows, onClose, onSave }: {
   initial?: TriggerWorkflowConfig; workflows: WWorkflow[]; onClose: () => void; onSave: (c: TriggerWorkflowConfig) => Promise<void>;
 }) {
   const [triggers, setTriggers] = useState<WorkflowTrigger[]>(
-    initial?.triggers?.length ? initial.triggers : [{ id: uid(), name: "Trigger Workflow 1", workflowIds: [], condition: "" }]
+    initial?.triggers?.length ? initial.triggers : [{ id: uid(), name: "Automatización 1", workflowIds: [], condition: "" }]
   );
   const [activeId, setActiveId] = useState(triggers[0].id);
   const [saving, setSaving] = useState(false);
@@ -315,9 +315,9 @@ export function TriggerWorkflowModal({ initial, workflows, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={PlayCircle} title="Trigger a workflow" subtitle={<>The Employee will trigger the workflows when the condition is satisfied <span className="text-primary">(Learn More)</span></>} onClose={onClose}
+    <ModalShell icon={PlayCircle} title="Disparar automatización" subtitle={<>El bot disparará las automatizaciones cuando se cumpla la condición <span className="text-primary">(Más información)</span></>} onClose={onClose}
       footer={<>
-        <button onClick={addTrigger} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Workflow Trigger</button>
+        <button onClick={addTrigger} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Nuevo disparador</button>
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving || !triggers.length} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <div className="flex min-h-[380px]">
@@ -331,17 +331,17 @@ export function TriggerWorkflowModal({ initial, workflows, onClose, onSave }: {
         </div>
         <div className="flex-1 px-5 py-4 space-y-3">
           <div>
-            <FieldLabel required>Action name</FieldLabel>
+            <FieldLabel required>Nombre de la acción</FieldLabel>
             <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} />
-            <FieldHint>Enter action name</FieldHint>
+            <FieldHint>Nombre de la acción</FieldHint>
           </div>
           <div>
-            <FieldLabel required>Select one or more published workflows to trigger</FieldLabel>
+            <FieldLabel required>Elige una o más automatizaciones publicadas</FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex flex-wrap items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2 min-h-[38px] text-left">
                   {active.workflowIds.length === 0
-                    ? <span className="text-[12.5px] text-gray-300">Select one or more workflows</span>
+                    ? <span className="text-[12.5px] text-gray-300">Elige una o más automatizaciones</span>
                     : active.workflowIds.map((id) => (
                       <span key={id} className="text-[11px] bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">{workflows.find((w) => w.id === id)?.name ?? id}</span>
                     ))}
@@ -363,15 +363,15 @@ export function TriggerWorkflowModal({ initial, workflows, onClose, onSave }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <FieldHint>This workflow will be triggered once the below condition is satisfied</FieldHint>
+            <FieldHint>La automatización se disparará cuando se cumpla esta condición</FieldHint>
           </div>
           <div>
-            <FieldLabel required>When to trigger the workflow</FieldLabel>
-            <TextArea rows={3} placeholder="Ex: User agrees to pay for the subscription" value={active.condition} onChange={(e) => update(active.id, { condition: e.target.value })} />
-            <FieldHint>Clearly define the scenario and situation when you want the workflows to be triggered</FieldHint>
+            <FieldLabel required>Cuándo disparar la automatización</FieldLabel>
+            <TextArea rows={3} placeholder="Ej.: el cliente acepta agendar una visita" value={active.condition} onChange={(e) => update(active.id, { condition: e.target.value })} />
+            <FieldHint>Describe con claridad cuándo deben dispararse las automatizaciones</FieldHint>
           </div>
           {triggers.length > 1 && (
-            <Button variant="outline" size="sm" onClick={() => removeTrigger(active.id)} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+            <Button variant="outline" size="sm" onClick={() => removeTrigger(active.id)} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Eliminar</Button>
           )}
         </div>
       </div>
@@ -428,9 +428,9 @@ export function ContactInfoModal({ initial, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={UserSquare2} title="Add Contact Info" subtitle={<>Use this action to update fields for a contact. This action update empty fields only. <span className="text-primary">(Learn More)</span></>} onClose={onClose}
+    <ModalShell icon={UserSquare2} title="Actualizar datos del contacto" subtitle={<>Actualiza datos del contacto. Solo completa campos vacíos. <span className="text-primary">(Más información)</span></>} onClose={onClose}
       footer={<>
-        <button onClick={addField} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Add new field</button>
+        <button onClick={addField} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Agregar campo</button>
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <div className="flex min-h-[420px]">
@@ -446,23 +446,23 @@ export function ContactInfoModal({ initial, onClose, onSave }: {
           <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5">
             <Info className="h-3.5 w-3.5 text-blue-500 mt-0.5 shrink-0" />
             <p className="text-[11.5px] text-blue-800 leading-relaxed">
-              <span className="font-semibold">Tip:</span> After adding this action, ensure that your prompt includes the questions.
-              The bot will only be able to update the contact fields if the contact provides the necessary information.
-              (e.g., Add this to Additional Instructions in prompt - &apos;Question to ask: When is your birthday?&apos;)
+              <span className="font-semibold">Consejo:</span> Después de agregar esta acción, incluye la pregunta en el prompt.
+              El bot solo podrá actualizar el campo si el contacto da la información.
+              (Ej.: agrega al prompt &apos;Pregunta: ¿cuál es tu fecha de nacimiento?&apos;)
             </p>
           </div>
           <div>
-            <FieldLabel required>Action name</FieldLabel>
+            <FieldLabel required>Nombre de la acción</FieldLabel>
             <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} />
-            <FieldHint>Enter action name</FieldHint>
+            <FieldHint>Nombre de la acción</FieldHint>
           </div>
           <div>
-            <FieldLabel required>Which contact field to be updated</FieldLabel>
+            <FieldLabel required>Campo del contacto a actualizar</FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex items-center justify-between border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-left">
                   <span className={active.fieldKey ? "text-gray-800" : "text-gray-300"}>
-                    {CONTACT_FIELD_OPTIONS.find((o) => o.key === active.fieldKey)?.label ?? "Please Select"}
+                    {CONTACT_FIELD_OPTIONS.find((o) => o.key === active.fieldKey)?.label ?? "Elegir campo"}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                 </button>
@@ -474,25 +474,25 @@ export function ContactInfoModal({ initial, onClose, onSave }: {
               </DropdownMenuContent>
             </DropdownMenu>
             {touched && !active.fieldKey ? (
-              <p className="text-[11px] text-red-500 mt-1">Contact field is required.</p>
+              <p className="text-[11px] text-red-500 mt-1">El campo del contacto es obligatorio.</p>
             ) : (
-              <FieldHint>Choose the contact field to be updated</FieldHint>
+              <FieldHint>Elige el campo del contacto a actualizar</FieldHint>
             )}
           </div>
           <div className="flex items-start gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
             <Info className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
-            <p className="text-[11px] text-gray-500"><span className="font-semibold">Note:</span> For Name, Email or Phone; skip this action and add the information directly into your prompt. <span className="text-primary">(Learn More)</span></p>
+            <p className="text-[11px] text-gray-500"><span className="font-semibold">Nota:</span> Para nombre, email o teléfono no uses esta acción: agrega la información directamente en el prompt. <span className="text-primary">(Más información)</span></p>
           </div>
           <div>
-            <FieldLabel required>What to update in the field</FieldLabel>
-            <TextInput placeholder="Eg: birthdate of the contact" value={active.instruction} onChange={(e) => update(active.id, { instruction: e.target.value })} />
+            <FieldLabel required>Qué guardar en el campo</FieldLabel>
+            <TextInput placeholder="Ej.: fecha de nacimiento del contacto" value={active.instruction} onChange={(e) => update(active.id, { instruction: e.target.value })} />
             {touched && !active.instruction.trim() ? (
-              <p className="text-[11px] text-red-500 mt-1">This field is required.</p>
+              <p className="text-[11px] text-red-500 mt-1">Este campo es obligatorio.</p>
             ) : (
-              <FieldHint>Provide what information the AI Employee should find and update in the contact record</FieldHint>
+              <FieldHint>Indica qué dato debe buscar la IA y guardar en el contacto</FieldHint>
             )}
           </div>
-          <Button variant="outline" size="sm" onClick={() => removeField(active.id)} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+          <Button variant="outline" size="sm" onClick={() => removeField(active.id)} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Eliminar</Button>
         </div>
       </div>
     </ModalShell>
@@ -511,7 +511,7 @@ export type StopBotConfig = { scenarios: StopBotScenario[] };
 
 function defaultStopBotScenarios(): StopBotScenario[] {
   return [
-    { id: uid(), name: "Goodbye Detection", enabled: false, triggerCondition: "When the contact says goodbye or similar phrases", examplePhrases: ["Bye", "Goodbye", "Thank you! have a nice day"], finalMessage: "Thank you for your time, Have a nice day.", reactivateEnabled: true, reactivateValue: 24, reactivateUnit: "Hours", tagIds: [] },
+    { id: uid(), name: "Despedida", enabled: false, triggerCondition: "Cuando el contacto se despide o dice algo similar", examplePhrases: ["Adiós", "Hasta luego", "¡Gracias, buen día!"], finalMessage: "¡Gracias por tu tiempo! Que tengas un buen día.", reactivateEnabled: true, reactivateValue: 24, reactivateUnit: "Hours", tagIds: [] },
   ];
 }
 
@@ -548,28 +548,28 @@ export function StopBotModal({ initial, tags, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={Ban} title="Stop Bot" subtitle={<>Stops responding to the Contact when the Scenarios occur. <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={700}
+    <ModalShell icon={Ban} title="Detener bot" subtitle={<>Deja de responder al contacto cuando ocurre alguno de los escenarios. <span className="text-primary">(Más información)</span></>} onClose={onClose} width={700}
       footer={<>
-        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Scenario</button>
+        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Nuevo escenario</button>
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
-          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Enable scenario
+          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Activar escenario
         </label>
         <div className="space-y-3">
           <div>
-            <FieldLabel required>Scenario name</FieldLabel>
+            <FieldLabel required>Nombre del escenario</FieldLabel>
             <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} />
           </div>
           <div>
-            <FieldLabel>Trigger Condition</FieldLabel>
+            <FieldLabel>Condición</FieldLabel>
             <TextInput value={active.triggerCondition} onChange={(e) => update(active.id, { triggerCondition: e.target.value })} />
-            <FieldHint>Clearly define the scenario and situation when you want the bot to stop</FieldHint>
+            <FieldHint>Describe con claridad cuándo quieres que el bot se detenga</FieldHint>
           </div>
           <div className="bg-gray-50 rounded-lg p-3">
-            <p className="text-[12px] font-semibold text-gray-700 mb-1.5">Example Phrases</p>
-            <p className="text-[11px] text-gray-400 mb-2">Add example phrases that trigger this scenario.</p>
+            <p className="text-[12px] font-semibold text-gray-700 mb-1.5">Frases de ejemplo</p>
+            <p className="text-[11px] text-gray-400 mb-2">Agrega frases de ejemplo que activen este escenario.</p>
             <div className="space-y-1.5 mb-2">
               {active.examplePhrases.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -584,12 +584,12 @@ export function StopBotModal({ initial, tags, onClose, onSave }: {
               <TextInput value={phraseInput} onChange={(e) => setPhraseInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPhrase(); } }} placeholder="Escribe una frase…" className="bg-white" />
               <Button size="sm" variant="outline" onClick={addPhrase}><Plus className="h-3.5 w-3.5" /></Button>
             </div>
-            <button onClick={addPhrase} className="flex items-center gap-1 text-[11.5px] text-primary font-medium mt-1.5"><Plus className="h-3 w-3" /> Add Example Phrase</button>
+            <button onClick={addPhrase} className="flex items-center gap-1 text-[11.5px] text-primary font-medium mt-1.5"><Plus className="h-3 w-3" /> Agregar frase de ejemplo</button>
           </div>
           <div>
-            <FieldLabel>Final Message</FieldLabel>
+            <FieldLabel>Mensaje final</FieldLabel>
             <TextArea rows={2} value={active.finalMessage} onChange={(e) => update(active.id, { finalMessage: e.target.value })} />
-            <FieldHint>This is the final message the bot will send before going to sleep</FieldHint>
+            <FieldHint>Último mensaje que enviará el bot antes de pausarse</FieldHint>
           </div>
           <label className="flex items-center gap-2 text-[12.5px] text-gray-700">
             <input type="checkbox" checked={active.reactivateEnabled} onChange={(e) => update(active.id, { reactivateEnabled: e.target.checked })} className="accent-primary h-3.5 w-3.5" />
@@ -597,15 +597,15 @@ export function StopBotModal({ initial, tags, onClose, onSave }: {
             <TextInput type="number" min={0} value={active.reactivateValue} onChange={(e) => update(active.id, { reactivateValue: Number(e.target.value) })} className="w-16 py-1" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="border border-gray-200 rounded-lg px-2 py-1 text-[12px] text-gray-600 flex items-center gap-1">{active.reactivateUnit} <ChevronDown className="h-3 w-3" /></button>
+                <button className="border border-gray-200 rounded-lg px-2 py-1 text-[12px] text-gray-600 flex items-center gap-1">{UNIT_LABEL[active.reactivateUnit] ?? active.reactivateUnit} <ChevronDown className="h-3 w-3" /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {["Minutes", "Hours", "Days"].map((u) => <DropdownMenuItem key={u} onClick={() => update(active.id, { reactivateUnit: u })} className="text-xs">{u}</DropdownMenuItem>)}
+                {["Minutes", "Hours", "Days"].map((u) => <DropdownMenuItem key={u} onClick={() => update(active.id, { reactivateUnit: u })} className="text-xs">{UNIT_LABEL[u]}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
           </label>
           <div>
-            <FieldLabel>Add custom tags (optional)</FieldLabel>
+            <FieldLabel>Agregar etiquetas (opcional)</FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex flex-wrap items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2 min-h-[38px] text-left">
@@ -630,7 +630,7 @@ export function StopBotModal({ initial, tags, onClose, onSave }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <FieldHint>Add a tag to contact after bot is stopped</FieldHint>
+            <FieldHint>Etiqueta que se agrega al contacto cuando el bot se detiene</FieldHint>
           </div>
         </div>
       </ScenarioSidebarShell>
@@ -650,9 +650,9 @@ export type HumanHandoverConfig = { scenarios: HandoverScenario[] };
 
 function defaultHandoverScenarios(): HandoverScenario[] {
   return [
-    { id: uid(), name: "Human Requested", enabled: false, triggerCondition: "Direct request to speak with human", examplePhrases: ["I want to talk to the manager", "I want to talk to a human"], assignToUserId: "", finalMessage: "Sure! I'm transferring your request to a human agent. Someone from the team will be with you shortly.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
-    { id: uid(), name: "Lack of information", enabled: false, triggerCondition: "The AI cannot find the relevant information or lacks knowledge on the query", examplePhrases: [], assignToUserId: "", finalMessage: "I'm sorry, but I don't have the answer to your question at the moment. I've escalated this to the team.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
-    { id: uid(), name: "Failed to resolve issue", enabled: false, triggerCondition: "Multiple attempts to resolve the issue has failed", examplePhrases: [], assignToUserId: "", finalMessage: "Apologies, but I'm unable to process your request currently. I've escalated it to a team member.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
+    { id: uid(), name: "Pide hablar con una persona", enabled: false, triggerCondition: "El contacto pide hablar con una persona", examplePhrases: ["Quiero hablar con el gerente", "Quiero hablar con una persona"], assignToUserId: "", finalMessage: "Sure! I'm transferring your request to a human agent. Someone from the team will be with you shortly.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
+    { id: uid(), name: "Falta información", enabled: false, triggerCondition: "La IA no encuentra la información o no sabe responder la consulta", examplePhrases: [], assignToUserId: "", finalMessage: "I'm sorry, but I don't have the answer to your question at the moment. I've escalated this to the team.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
+    { id: uid(), name: "No se pudo resolver", enabled: false, triggerCondition: "Varios intentos de resolver el caso fallaron", examplePhrases: [], assignToUserId: "", finalMessage: "Apologies, but I'm unable to process your request currently. I've escalated it to a team member.", reactivateEnabled: true, reactivateValue: 8, reactivateUnit: "Hours", createTask: true, tagIds: [] },
   ];
 }
 
@@ -689,28 +689,28 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={UserPlus} title="Human Handover" subtitle={<>Assign conversation to a human when any enabled scenario occurs. <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={700}
+    <ModalShell icon={UserPlus} title="Pasar a humano" subtitle={<>Pasa la conversación a una persona cuando ocurre alguno de los escenarios activos. <span className="text-primary">(Más información)</span></>} onClose={onClose} width={700}
       footer={<>
-        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Scenario</button>
+        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Nuevo escenario</button>
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
-          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Enable scenario
+          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Activar escenario
         </label>
         <div className="space-y-3">
           <div>
-            <FieldLabel required>Scenario name</FieldLabel>
+            <FieldLabel required>Nombre del escenario</FieldLabel>
             <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} />
           </div>
           <div>
-            <FieldLabel required>Trigger Condition</FieldLabel>
+            <FieldLabel required>Condición</FieldLabel>
             <TextInput value={active.triggerCondition} onChange={(e) => update(active.id, { triggerCondition: e.target.value })} />
-            <FieldHint>Define when the bot should handover the conversation to a human</FieldHint>
+            <FieldHint>Define cuándo el bot debe pasar la conversación a una persona</FieldHint>
           </div>
           <div className="bg-gray-50 rounded-lg p-3">
-            <p className="text-[12px] font-semibold text-gray-700 mb-1.5">Example Phrases</p>
-            <p className="text-[11px] text-gray-400 mb-2">Add example phrases that trigger this scenario.</p>
+            <p className="text-[12px] font-semibold text-gray-700 mb-1.5">Frases de ejemplo</p>
+            <p className="text-[11px] text-gray-400 mb-2">Agrega frases de ejemplo que activen este escenario.</p>
             <div className="space-y-1.5 mb-2">
               {active.examplePhrases.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -725,14 +725,14 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
               <TextInput value={phraseInput} onChange={(e) => setPhraseInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPhrase(); } }} placeholder="Escribe una frase…" className="bg-white" />
               <Button size="sm" variant="outline" onClick={addPhrase}><Plus className="h-3.5 w-3.5" /></Button>
             </div>
-            <button onClick={addPhrase} className="flex items-center gap-1 text-[11.5px] text-primary font-medium mt-1.5"><Plus className="h-3 w-3" /> Add Example Phrase</button>
+            <button onClick={addPhrase} className="flex items-center gap-1 text-[11.5px] text-primary font-medium mt-1.5"><Plus className="h-3 w-3" /> Agregar frase de ejemplo</button>
           </div>
           <div>
-            <FieldLabel required>Assign Conversation to a Specific User</FieldLabel>
+            <FieldLabel required>Asignar la conversación a un usuario</FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex items-center justify-between border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-left">
-                  <span className={active.assignToUserId ? "text-gray-800" : "text-gray-300"}>{users.find((u) => u.id === active.assignToUserId)?.name ?? "Select User"}</span>
+                  <span className={active.assignToUserId ? "text-gray-800" : "text-gray-300"}>{users.find((u) => u.id === active.assignToUserId)?.name ?? "Elegir usuario"}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                 </button>
               </DropdownMenuTrigger>
@@ -743,9 +743,9 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
             </DropdownMenu>
           </div>
           <div>
-            <FieldLabel required>Final Message</FieldLabel>
+            <FieldLabel required>Mensaje final</FieldLabel>
             <TextArea rows={2} value={active.finalMessage} onChange={(e) => update(active.id, { finalMessage: e.target.value })} />
-            <FieldHint>This is the final message the bot will send before going to sleep</FieldHint>
+            <FieldHint>Último mensaje que enviará el bot antes de pausarse</FieldHint>
           </div>
           <label className="flex items-center gap-2 text-[12.5px] text-gray-700">
             <input type="checkbox" checked={active.reactivateEnabled} onChange={(e) => update(active.id, { reactivateEnabled: e.target.checked })} className="accent-primary h-3.5 w-3.5" />
@@ -753,19 +753,19 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
             <TextInput type="number" min={0} value={active.reactivateValue} onChange={(e) => update(active.id, { reactivateValue: Number(e.target.value) })} className="w-16 py-1" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="border border-gray-200 rounded-lg px-2 py-1 text-[12px] text-gray-600 flex items-center gap-1">{active.reactivateUnit} <ChevronDown className="h-3 w-3" /></button>
+                <button className="border border-gray-200 rounded-lg px-2 py-1 text-[12px] text-gray-600 flex items-center gap-1">{UNIT_LABEL[active.reactivateUnit] ?? active.reactivateUnit} <ChevronDown className="h-3 w-3" /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {["Minutes", "Hours", "Days"].map((u) => <DropdownMenuItem key={u} onClick={() => update(active.id, { reactivateUnit: u })} className="text-xs">{u}</DropdownMenuItem>)}
+                {["Minutes", "Hours", "Days"].map((u) => <DropdownMenuItem key={u} onClick={() => update(active.id, { reactivateUnit: u })} className="text-xs">{UNIT_LABEL[u]}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
           </label>
           <label className="flex items-center gap-2 text-[12.5px] text-gray-700">
             <input type="checkbox" checked={active.createTask} onChange={(e) => update(active.id, { createTask: e.target.checked })} className="accent-primary h-3.5 w-3.5" />
-            Create a task on the contact <Info className="h-3 w-3 text-gray-300" />
+            Crear una tarea en el contacto <Info className="h-3 w-3 text-gray-300" />
           </label>
           <div>
-            <FieldLabel>Add custom tags (optional)</FieldLabel>
+            <FieldLabel>Agregar etiquetas (opcional)</FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex flex-wrap items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2 min-h-[38px] text-left">
@@ -790,7 +790,7 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <FieldHint>Add a tag to contact after human handover is completed</FieldHint>
+            <FieldHint>Etiqueta que se agrega al contacto al pasar a un humano</FieldHint>
           </div>
         </div>
       </ScenarioSidebarShell>
@@ -809,7 +809,7 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
   onClose: () => void; onSave: (c: BotTransferConfig) => Promise<void>;
 }) {
   const [scenarios, setScenarios] = useState<TransferScenario[]>(
-    initial?.scenarios?.length ? initial.scenarios : [{ id: uid(), name: "Default Transfer Bot", enabled: false, transferToBotId: "", triggerCondition: "" }]
+    initial?.scenarios?.length ? initial.scenarios : [{ id: uid(), name: "Transferencia", enabled: false, transferToBotId: "", triggerCondition: "" }]
   );
   const [activeId, setActiveId] = useState(scenarios[0].id);
   const [saving, setSaving] = useState(false);
@@ -831,27 +831,27 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
   }
 
   return (
-    <ModalShell icon={ArrowRightLeft} title="Bot Transfer" subtitle={<>Transfer the Conversation to another Agent <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={680}
+    <ModalShell icon={ArrowRightLeft} title="Transferir a otro bot" subtitle={<>Pasa la conversación a otro agente <span className="text-primary">(Más información)</span></>} onClose={onClose} width={680}
       footer={<>
-        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Bot Transfer</button>
+        <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Nueva transferencia</button>
         <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
-          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Enable Scenario
+          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Activar escenario
         </label>
         <div className="space-y-3">
           <div>
-            <FieldLabel required>Action name</FieldLabel>
+            <FieldLabel required>Nombre de la acción</FieldLabel>
             <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} />
-            <FieldHint>Enter Action Name</FieldHint>
+            <FieldHint>Nombre de la acción</FieldHint>
           </div>
           <div>
-            <FieldLabel>Select Bot to Transfer to <Info className="h-3 w-3 text-gray-300 inline" /></FieldLabel>
+            <FieldLabel>Bot al que se transfiere <Info className="h-3 w-3 text-gray-300 inline" /></FieldLabel>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="w-full flex items-center justify-between border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-left">
-                  <span className={selectedBot ? "text-gray-800" : "text-gray-300"}>{selectedBot ? `${selectedBot.name}${selectedBot.isPrimary ? " (Primary)" : ""}` : "Select a bot…"}</span>
+                  <span className={selectedBot ? "text-gray-800" : "text-gray-300"}>{selectedBot ? `${selectedBot.name}${selectedBot.isPrimary ? " (principal)" : ""}` : "Elegir bot…"}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                 </button>
               </DropdownMenuTrigger>
@@ -859,7 +859,7 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
                 {otherAgents.length === 0 && <p className="text-[11px] text-gray-400 px-2 py-3 text-center">Crea otro agente primero</p>}
                 {otherAgents.map((a) => (
                   <DropdownMenuItem key={a.id} onClick={() => update(active.id, { transferToBotId: a.id })} className="text-xs">
-                    {a.name}{a.isPrimary ? " (Primary)" : ""}
+                    {a.name}{a.isPrimary ? " (principal)" : ""}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -868,22 +868,22 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
 
           <div className="grid grid-cols-2 gap-3 bg-gray-50 rounded-lg p-3">
             <div>
-              <p className="text-[11px] font-semibold text-gray-500 mb-1">Current Bot</p>
-              <p className="text-[11px] text-gray-500">Status: <span className="text-gray-700">{currentAgentSummary.status}</span></p>
-              <p className="text-[11px] text-gray-500">Selected Channel: <span className="text-gray-700">{currentAgentSummary.channels.join(", ") || "—"}</span></p>
+              <p className="text-[11px] font-semibold text-gray-500 mb-1">Bot actual</p>
+              <p className="text-[11px] text-gray-500">Estado: <span className="text-gray-700">{currentAgentSummary.status}</span></p>
+              <p className="text-[11px] text-gray-500">Canal: <span className="text-gray-700">{currentAgentSummary.channels.join(", ") || "—"}</span></p>
             </div>
             <div>
-              <p className="text-[11px] font-semibold text-gray-500 mb-1">Selected Bot</p>
-              <p className="text-[11px] text-gray-500">Status: <span className="text-gray-700">{selectedBot?.status ?? "—"}</span></p>
-              <p className="text-[11px] text-gray-500">Selected Channel: <span className="text-gray-700">{selectedBot?.channels.join(", ") || "—"}</span></p>
+              <p className="text-[11px] font-semibold text-gray-500 mb-1">Bot elegido</p>
+              <p className="text-[11px] text-gray-500">Estado: <span className="text-gray-700">{selectedBot?.status ?? "—"}</span></p>
+              <p className="text-[11px] text-gray-500">Canal: <span className="text-gray-700">{selectedBot?.channels.join(", ") || "—"}</span></p>
             </div>
           </div>
-          <p className="text-[11px] text-gray-400">Make sure your Selected bot is active and compatible to selected channel</p>
+          <p className="text-[11px] text-gray-400">Verifica que el bot elegido esté activo y use el mismo canal</p>
 
           <div>
-            <FieldLabel>Trigger Condition <Info className="h-3 w-3 text-gray-300 inline" /></FieldLabel>
-            <TextInput value={active.triggerCondition} onChange={(e) => update(active.id, { triggerCondition: e.target.value })} placeholder="If bot doesn't know the answer" />
-            <FieldHint>Define when the bot should take custom actions based on contact&apos;s messages</FieldHint>
+            <FieldLabel>Condición <Info className="h-3 w-3 text-gray-300 inline" /></FieldLabel>
+            <TextInput value={active.triggerCondition} onChange={(e) => update(active.id, { triggerCondition: e.target.value })} placeholder="Si el bot no sabe la respuesta" />
+            <FieldHint>Define cuándo el bot debe actuar según los mensajes del contacto</FieldHint>
           </div>
         </div>
       </ScenarioSidebarShell>
@@ -894,6 +894,8 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
 // ══════════════════════════════════════════════════════════
 // AUTO FOLLOW-UP (+ nested Follow-up Settings)
 // ══════════════════════════════════════════════════════════
+const UNIT_LABEL: Record<string, string> = { Minutes: "Minutos", Hours: "Horas", Days: "Días" };
+
 type FollowupStep = { id: string; value: number; unit: "Minutes" | "Hours" | "Days"; letAiSend: boolean; triggerWorkflow: boolean };
 type FollowupScenario = Scenario & { followUps: FollowupStep[] };
 type DayRange = { from: string; to: string };
@@ -910,9 +912,9 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function defaultFollowupScenarios(): FollowupScenario[] {
   return [
-    { id: uid(), name: "Contact Stopped Replying", enabled: false, followUps: [{ id: uid(), value: 15, unit: "Minutes", letAiSend: true, triggerWorkflow: false }] },
-    { id: uid(), name: "Contact is Busy", enabled: false, followUps: [{ id: uid(), value: 2, unit: "Hours", letAiSend: true, triggerWorkflow: false }] },
-    { id: uid(), name: "Contact Requested", enabled: false, followUps: [{ id: uid(), value: 1, unit: "Hours", letAiSend: true, triggerWorkflow: false }] },
+    { id: uid(), name: "El contacto dejó de responder", enabled: false, followUps: [{ id: uid(), value: 15, unit: "Minutes", letAiSend: true, triggerWorkflow: false }] },
+    { id: uid(), name: "El contacto está ocupado", enabled: false, followUps: [{ id: uid(), value: 2, unit: "Hours", letAiSend: true, triggerWorkflow: false }] },
+    { id: uid(), name: "El contacto pidió que le escriban luego", enabled: false, followUps: [{ id: uid(), value: 1, unit: "Hours", letAiSend: true, triggerWorkflow: false }] },
   ];
 }
 function defaultSchedule(): Record<string, DaySchedule> {
@@ -935,25 +937,25 @@ function FollowupSettingsModal({ initial, onBack, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={RotateCcw} title="Follow-up Settings" subtitle="" onClose={onClose} width={460}
-      footer={<><Button variant="outline" size="sm" onClick={onBack}>Back</Button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" onClick={() => onSave({ activeHoursEnabled, timezone, schedule, dynamicChannelSwitching })}>Save</Button></div></>}>
+    <ModalShell icon={RotateCcw} title="Configuración de seguimientos" subtitle="" onClose={onClose} width={460}
+      footer={<><Button variant="outline" size="sm" onClick={onBack}>Atrás</Button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" onClick={() => onSave({ activeHoursEnabled, timezone, schedule, dynamicChannelSwitching })}>Guardar</Button></div></>}>
       <div className="px-5 py-4 space-y-4">
         <div>
-          <p className="text-[12.5px] font-semibold text-gray-700 mb-2">Follow-up Hours</p>
+          <p className="text-[12.5px] font-semibold text-gray-700 mb-2">Horario de seguimientos</p>
           <label className="flex items-center gap-2 text-[12.5px] text-gray-700">
-            <Toggle value={activeHoursEnabled} onChange={setActiveHoursEnabled} /> Set Active Hours for Follow-up <Info className="h-3 w-3 text-gray-300" />
+            <Toggle value={activeHoursEnabled} onChange={setActiveHoursEnabled} /> Definir horario para los seguimientos <Info className="h-3 w-3 text-gray-300" />
           </label>
         </div>
 
         {activeHoursEnabled && (
           <div className="space-y-3">
             <div>
-              <p className="text-[11px] font-semibold text-gray-500 mb-1.5">Timezone <Info className="h-3 w-3 text-gray-300 inline" /></p>
+              <p className="text-[11px] font-semibold text-gray-500 mb-1.5">Zona horaria <Info className="h-3 w-3 text-gray-300 inline" /></p>
               <div className="flex gap-4">
                 {(["CONTACT", "BUSINESS"] as const).map((tz) => (
                   <label key={tz} className="flex items-center gap-1.5 text-[12px] text-gray-700 cursor-pointer">
                     <input type="radio" checked={timezone === tz} onChange={() => setTimezone(tz)} className="accent-primary" />
-                    {tz === "CONTACT" ? "Contact Timezone" : "Business Timezone"}
+                    {tz === "CONTACT" ? "Zona horaria del contacto" : "Zona horaria del negocio"}
                   </label>
                 ))}
               </div>
@@ -970,7 +972,7 @@ function FollowupSettingsModal({ initial, onBack, onClose, onSave }: {
                       <TextInput value={r.from} onChange={(e) => {
                         const ranges = [...schedule[day].ranges]; ranges[i] = { ...ranges[i], from: e.target.value }; updateDay(day, { ranges });
                       }} className="w-24 text-[11px]" />
-                      <span className="text-[10px] text-gray-400">to</span>
+                      <span className="text-[10px] text-gray-400">a</span>
                       <TextInput value={r.to} onChange={(e) => {
                         const ranges = [...schedule[day].ranges]; ranges[i] = { ...ranges[i], to: e.target.value }; updateDay(day, { ranges });
                       }} className="w-24 text-[11px]" />
@@ -984,8 +986,8 @@ function FollowupSettingsModal({ initial, onBack, onClose, onSave }: {
             <label className="flex items-start gap-2 text-[12px] text-gray-700 pt-1 border-t border-gray-100">
               <Toggle value={dynamicChannelSwitching} onChange={setDynamicChannelSwitching} />
               <span>
-                Dynamic Channel Switching
-                <span className="block text-[11px] text-gray-400">Dynamic Channel Switching ensures your follow-ups continue, even if a contact becomes inactive on a specific channel. <span className="text-primary">Read more</span></span>
+                Cambio dinámico de canal
+                <span className="block text-[11px] text-gray-400">El cambio dinámico de canal mantiene los seguimientos aunque el contacto deje de usar un canal. <span className="text-primary">Leer más</span></span>
               </span>
             </label>
           </div>
@@ -1038,11 +1040,11 @@ export function AutoFollowupModal({ initial, onClose, onSave }: {
   }
 
   return (
-    <ModalShell icon={RotateCcw} title="Auto Follow-up" subtitle={<>Bot will follow-up with the contact in given time sequence <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={700}
+    <ModalShell icon={RotateCcw} title="Seguimiento automático" subtitle={<>El bot le dará seguimiento al contacto según la secuencia de tiempos <span className="text-primary">(Más información)</span></>} onClose={onClose} width={700}
       footer={
         <>
           <div className="flex items-center gap-3">
-            <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Scenario</button>
+            <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Nuevo escenario</button>
             <button onClick={() => setShowSettings(true)} className="flex items-center gap-1.5 text-[12px] text-gray-500 hover:text-primary">
               <ArrowRightLeft className="h-3.5 w-3.5 rotate-90" /> Follow-up Settings
             </button>
@@ -1052,13 +1054,13 @@ export function AutoFollowupModal({ initial, onClose, onSave }: {
       }>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
-          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Enable scenario
+          <Toggle value={active.enabled} onChange={(v) => update(active.id, { enabled: v })} /> Activar escenario
         </label>
-        <FieldLabel required>Scenario name</FieldLabel>
+        <FieldLabel required>Nombre del escenario</FieldLabel>
         <TextInput value={active.name} onChange={(e) => update(active.id, { name: e.target.value })} className="mb-4" />
 
-        <p className="text-[12px] font-semibold text-gray-700 mb-0.5">Follow-up Sequence</p>
-        <p className="text-[11px] text-gray-400 mb-2">Configure up to 5 followups</p>
+        <p className="text-[12px] font-semibold text-gray-700 mb-0.5">Secuencia de seguimientos</p>
+        <p className="text-[11px] text-gray-400 mb-2">Hasta 5 seguimientos</p>
         <div className="bg-gray-50 rounded-lg p-3 space-y-3">
           {active.followUps.map((f, i) => (
             <div key={f.id} className={cn(i > 0 && "pt-3 border-t border-gray-200")}>
@@ -1070,22 +1072,22 @@ export function AutoFollowupModal({ initial, onClose, onSave }: {
                 <TextInput type="number" min={1} value={f.value} onChange={(e) => updateFollowup(f.id, { value: Number(e.target.value) })} className="w-20 bg-white" />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="border border-gray-200 rounded-lg px-3 py-2 text-[12px] bg-white text-gray-600 flex items-center gap-1">{f.unit} <ChevronDown className="h-3 w-3" /></button>
+                    <button className="border border-gray-200 rounded-lg px-3 py-2 text-[12px] bg-white text-gray-600 flex items-center gap-1">{UNIT_LABEL[f.unit]} <ChevronDown className="h-3 w-3" /></button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    {(["Minutes", "Hours", "Days"] as const).map((u) => <DropdownMenuItem key={u} onClick={() => updateFollowup(f.id, { unit: u })} className="text-xs">{u}</DropdownMenuItem>)}
+                    {(["Minutes", "Hours", "Days"] as const).map((u) => <DropdownMenuItem key={u} onClick={() => updateFollowup(f.id, { unit: u })} className="text-xs">{UNIT_LABEL[u]}</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
               <div className="flex items-center gap-4">
-                <label className="flex items-center gap-1.5 text-[11.5px] text-gray-600"><input type="checkbox" checked={f.letAiSend} onChange={(e) => updateFollowup(f.id, { letAiSend: e.target.checked })} className="accent-primary h-3.5 w-3.5" /> Let AI Send The Message <Info className="h-3 w-3 text-gray-300" /></label>
-                <label className="flex items-center gap-1.5 text-[11.5px] text-gray-600"><input type="checkbox" checked={f.triggerWorkflow} onChange={(e) => updateFollowup(f.id, { triggerWorkflow: e.target.checked })} className="accent-primary h-3.5 w-3.5" /> Trigger Workflow <Info className="h-3 w-3 text-gray-300" /></label>
+                <label className="flex items-center gap-1.5 text-[11.5px] text-gray-600"><input type="checkbox" checked={f.letAiSend} onChange={(e) => updateFollowup(f.id, { letAiSend: e.target.checked })} className="accent-primary h-3.5 w-3.5" /> Que la IA envíe el mensaje <Info className="h-3 w-3 text-gray-300" /></label>
+                <label className="flex items-center gap-1.5 text-[11.5px] text-gray-600"><input type="checkbox" checked={f.triggerWorkflow} onChange={(e) => updateFollowup(f.id, { triggerWorkflow: e.target.checked })} className="accent-primary h-3.5 w-3.5" /> Disparar automatización <Info className="h-3 w-3 text-gray-300" /></label>
               </div>
             </div>
           ))}
         </div>
         {active.followUps.length < 5 && (
-          <button onClick={addFollowup} className="flex items-center gap-1.5 text-[12px] text-primary font-medium mt-2"><Plus className="h-3.5 w-3.5" /> Add Follow-up</button>
+          <button onClick={addFollowup} className="flex items-center gap-1.5 text-[12px] text-primary font-medium mt-2"><Plus className="h-3.5 w-3.5" /> Agregar seguimiento</button>
         )}
       </ScenarioSidebarShell>
     </ModalShell>
@@ -1111,7 +1113,7 @@ const TOOL_ICON: Record<string, React.ElementType> = {
 const TOOL_CATEGORIES = ["PLATFORM", "EXTRACTION", "TRANSFER", "ADD_TAG", "REMOVE_TAG", "CUSTOM", "WORKFLOWS"];
 const TOOL_CATEGORY_LABEL: Record<string, string> = {
   PLATFORM: "Platform", EXTRACTION: "Extraction", TRANSFER: "Transfer",
-  ADD_TAG: "Add tag", REMOVE_TAG: "Remove tag", CUSTOM: "Custom", WORKFLOWS: "Workflows",
+  ADD_TAG: "Agregar etiqueta", REMOVE_TAG: "Quitar etiqueta", CUSTOM: "Personalizada", WORKFLOWS: "Automatizaciones",
 };
 
 function ToolCard({ tool, assigned, onToggle }: { tool: AgentToolItem; assigned: boolean; onToggle: () => void }) {
@@ -1133,7 +1135,7 @@ function ToolCard({ tool, assigned, onToggle }: { tool: AgentToolItem; assigned:
       {tool.examplePrompt && <p className="text-[10.5px] text-gray-400 italic">&quot;{tool.examplePrompt}&quot;</p>}
       <div className="flex items-center gap-1 mt-1 flex-wrap">
         <span className="text-[9px] font-semibold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded uppercase">{TOOL_CATEGORY_LABEL[tool.category] ?? tool.category}</span>
-        {assigned && <span className="text-[9px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded uppercase">Assigned</span>}
+        {assigned && <span className="text-[9px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded uppercase">Asignadas</span>}
         <span className="text-[9px] font-semibold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">{tool.method}</span>
       </div>
     </div>
@@ -1173,24 +1175,24 @@ export function ToolKitModal({ tools, assignedIds, onClose, onToggleAssign, onCr
   }
 
   return (
-    <ModalShell icon={Wrench} title="Tool Kit" subtitle={`${assigned.length} of ${tools.length} assigned`} onClose={onClose} width={860}
+    <ModalShell icon={Wrench} title="Tools" subtitle={`${assigned.length} de ${tools.length} asignadas`} onClose={onClose} width={860}
       footer={<><div /><Button size="sm" variant="outline" onClick={onClose}>Cerrar</Button></>}>
       <div className="px-5 py-4">
         <div className="flex items-center gap-2 flex-wrap mb-4">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-300" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tools"
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar tools"
               className="pl-8 pr-3 py-1.5 text-[12px] border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-primary w-[180px]" />
           </div>
-          <button onClick={() => setCategoryFilter("")} className={cn("text-[11.5px] font-medium px-3 py-1.5 rounded-full border", !categoryFilter ? "bg-primary text-white border-primary" : "border-gray-200 text-gray-600")}>All</button>
+          <button onClick={() => setCategoryFilter("")} className={cn("text-[11.5px] font-medium px-3 py-1.5 rounded-full border", !categoryFilter ? "bg-primary text-white border-primary" : "border-gray-200 text-gray-600")}>Todos</button>
           {TOOL_CATEGORIES.map((c) => (
             <button key={c} onClick={() => setCategoryFilter(c)} className={cn("text-[11.5px] font-medium px-3 py-1.5 rounded-full border", categoryFilter === c ? "bg-primary text-white border-primary" : "border-gray-200 text-gray-600")}>
               {TOOL_CATEGORY_LABEL[c]}
             </button>
           ))}
           <div className="ml-auto flex items-center gap-2">
-            <Button size="sm" variant="outline" className="text-[12px] gap-1.5" disabled><Download className="h-3.5 w-3.5" /> Import</Button>
-            <Button size="sm" className="text-[12px] gap-1.5" onClick={() => setShowNewTool((v) => !v)}><Plus className="h-3.5 w-3.5" /> New tool</Button>
+            <Button size="sm" variant="outline" className="text-[12px] gap-1.5" disabled><Download className="h-3.5 w-3.5" /> Importar</Button>
+            <Button size="sm" className="text-[12px] gap-1.5" onClick={() => setShowNewTool((v) => !v)}><Plus className="h-3.5 w-3.5" /> Nueva tool</Button>
           </div>
         </div>
 
@@ -1217,7 +1219,7 @@ export function ToolKitModal({ tools, assignedIds, onClose, onToggleAssign, onCr
 
         {assigned.length > 0 && (
           <>
-            <p className="text-[11.5px] font-semibold text-primary mb-2">● Assigned to this assistant <span className="text-gray-400 font-normal">{assigned.length}</span></p>
+            <p className="text-[11.5px] font-semibold text-primary mb-2">● Asignada a este agente <span className="text-gray-400 font-normal">{assigned.length}</span></p>
             <div className="grid grid-cols-3 gap-3 mb-5">
               {assigned.map((t) => (
                 <div key={t.id} className="relative group">
@@ -1233,7 +1235,7 @@ export function ToolKitModal({ tools, assignedIds, onClose, onToggleAssign, onCr
           </>
         )}
 
-        <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Library</p>
+        <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Biblioteca</p>
         {library.length === 0 ? (
           <p className="text-[12px] text-gray-300 py-6 text-center">Todas las tools coincidentes ya están asignadas.</p>
         ) : (

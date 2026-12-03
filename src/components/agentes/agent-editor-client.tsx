@@ -56,30 +56,42 @@ type Agent = {
 const CHANNEL_ORDER: AgentChannel[] = ["SMS", "INSTAGRAM", "FACEBOOK", "CHAT_WIDGET", "LIVE_CHAT", "WHATSAPP"];
 
 const STATUS_OPTIONS: { key: AiAgentStatus; title: string; desc: string; Icon: React.ElementType }[] = [
-  { key: "OFF", title: "Off", desc: "Turn off Conversations AI", Icon: Bot },
-  { key: "SUGGESTIVE", title: "Suggestive", desc: "Suggests prompts within chat window", Icon: MessageSquare },
-  { key: "AUTO_PILOT", title: "Auto Pilot", desc: "Bot replies automatically based on trained data", Icon: Send },
+  { key: "OFF", title: "Apagado", desc: "IA apagada", Icon: Bot },
+  { key: "SUGGESTIVE", title: "Sugerencias", desc: "Sugiere respuestas en el chat", Icon: MessageSquare },
+  { key: "AUTO_PILOT", title: "Piloto automático", desc: "El bot responde solo, con lo que aprendió", Icon: Send },
 ];
 
 const ACTION_OPTIONS: { key: string; label: string }[] = [
-  { key: "APPOINTMENT_BOOKING", label: "Appointment Booking" },
-  { key: "TRIGGER_WORKFLOW", label: "Trigger a Workflow" },
-  { key: "CONTACT_INFO", label: "Contact Info" },
-  { key: "STOP_BOT", label: "Stop Bot" },
-  { key: "HUMAN_HANDOVER", label: "Human Handover" },
-  { key: "TRANSFER_BOT", label: "Transfer Bot" },
-  { key: "AUTO_FOLLOWUP", label: "Auto Followup" },
+  { key: "APPOINTMENT_BOOKING", label: "Agendar citas" },
+  { key: "TRIGGER_WORKFLOW", label: "Disparar automatización" },
+  { key: "CONTACT_INFO", label: "Datos del contacto" },
+  { key: "STOP_BOT", label: "Detener bot" },
+  { key: "HUMAN_HANDOVER", label: "Pasar a humano" },
+  { key: "TRANSFER_BOT", label: "Transferir a otro bot" },
+  { key: "AUTO_FOLLOWUP", label: "Seguimiento automático" },
 ];
 
 
 const CUSTOM_VALUES = [
-  { label: "Business Name", token: "{{ai.business_name}}" },
-  { label: "Contact First Name", token: "{{contact.first_name}}" },
-  { label: "Contact Last Name", token: "{{contact.last_name}}" },
-  { label: "Contact Phone", token: "{{contact.phone}}" },
+  { label: "Nombre del negocio", token: "{{ai.business_name}}" },
+  { label: "Nombre del contacto", token: "{{contact.first_name}}" },
+  { label: "Apellido del contacto", token: "{{contact.last_name}}" },
+  { label: "Teléfono del contacto", token: "{{contact.phone}}" },
 ];
 
 // ── Bot Settings Tab ──────────────────────────────────────
+
+/** Ejecuta una acción y muestra el error al usuario en vez de dejar la UI colgada. Devuelve true si salió bien. */
+async function attempt(fn: () => Promise<void>, fallback: string): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    alert(e instanceof Error && e.message ? e.message : fallback);
+    return false;
+  }
+}
+
 function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; workspaceName: string; onSaved: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(agent.name);
@@ -102,22 +114,24 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
 
   async function handleSetPrimary() {
     setSettingPrimary(true);
-    unwrap(await setPrimaryAgent(agent.id, agent.workspaceId));
-    router.refresh();
+    await attempt(async () => { unwrap(await setPrimaryAgent(agent.id, agent.workspaceId)); router.refresh(); }, "No se pudo marcar como principal.");
     setSettingPrimary(false);
   }
 
   async function handleSave() {
+    if (!name.trim()) { alert("El nombre del bot es obligatorio."); return; }
     setSaving(true);
-    unwrap(await updateAgentSettings(agent.id, {
-      name, status, channels, businessName,
-      waitTimeValue, waitTimeUnit,
-      respondToImages, respondToVoiceNotes, respondToPdfs,
-      sleepOnManualMessage, sleepOnWorkflowMessage,
-    }));
-    router.refresh();
+    const ok = await attempt(async () => {
+      unwrap(await updateAgentSettings(agent.id, {
+        name: name.trim(), status, channels, businessName,
+        waitTimeValue, waitTimeUnit,
+        respondToImages, respondToVoiceNotes, respondToPdfs,
+        sleepOnManualMessage, sleepOnWorkflowMessage,
+      }));
+      router.refresh();
+    }, "No se pudo guardar la configuración del bot.");
     setSaving(false);
-    onSaved();
+    if (ok) onSaved();
   }
 
   const Toggle = ({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) => (
@@ -133,26 +147,26 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
       <div className="bg-white border border-gray-200 rounded-xl p-6">
         <div className="flex items-start justify-between mb-5">
           <div>
-            <h2 className="text-[15px] font-bold text-gray-900">Bot Details</h2>
-            <p className="text-[12px] text-gray-400">Configure your bot&apos;s communication preferences and settings</p>
+            <h2 className="text-[15px] font-bold text-gray-900">Datos del bot</h2>
+            <p className="text-[12px] text-gray-400">Configura cómo se comunica tu bot</p>
           </div>
           {agent.isPrimary ? (
             <span className="flex items-center gap-1 text-[11px] font-semibold text-primary bg-primary/10 px-2.5 py-1 rounded-full">
-              <Star className="h-3 w-3 fill-primary" /> Primary Bot
+              <Star className="h-3 w-3 fill-primary" /> Bot principal
             </span>
           ) : (
             <Button variant="outline" size="sm" disabled={settingPrimary} onClick={handleSetPrimary} className="text-[12px]">
-              {settingPrimary ? "…" : "Set as Primary Bot"}
+              {settingPrimary ? "…" : "Marcar como principal"}
             </Button>
           )}
         </div>
 
-        <label className="text-[12px] font-medium text-gray-700 block mb-1.5">Bot Name *</label>
+        <label className="text-[12px] font-medium text-gray-700 block mb-1.5">Nombre del bot *</label>
         <input value={name} onChange={(e) => setName(e.target.value)}
           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-primary mb-5" />
 
-        <p className="text-[12px] font-medium text-gray-700 mb-0.5">Set Bot Status</p>
-        <p className="text-[11px] text-gray-400 mb-2.5">Choose the bot&apos;s operating mode (choose one)</p>
+        <p className="text-[12px] font-medium text-gray-700 mb-0.5">Estado del bot</p>
+        <p className="text-[11px] text-gray-400 mb-2.5">Elige cómo funciona el bot (una opción)</p>
         <div className="grid grid-cols-3 gap-3 mb-5">
           {STATUS_OPTIONS.map(({ key, title, desc, Icon }) => (
             <button key={key} onClick={() => setStatus(key)}
@@ -171,8 +185,8 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
           ))}
         </div>
 
-        <p className="text-[12px] font-medium text-gray-700 mb-0.5">Supported Communication Channels/Providers</p>
-        <p className="text-[11px] text-gray-400 mb-2">Select the Channels where you want the Bot to be Active On</p>
+        <p className="text-[12px] font-medium text-gray-700 mb-0.5">Canales compatibles</p>
+        <p className="text-[11px] text-gray-400 mb-2">Canales donde el bot estará activo</p>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="w-full flex flex-wrap items-center gap-1.5 border border-gray-200 rounded-lg px-2.5 py-2 min-h-[42px] mb-5">
@@ -201,48 +215,48 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
 
       {/* Advanced Settings */}
       <div className="bg-white border border-gray-200 rounded-xl p-6">
-        <h2 className="text-[15px] font-bold text-gray-900 mb-0.5">Advanced Settings</h2>
-        <p className="text-[12px] text-gray-400 mb-4">Fine-Tune your Bot&apos;s Behavior</p>
+        <h2 className="text-[15px] font-bold text-gray-900 mb-0.5">Configuración avanzada</h2>
+        <p className="text-[12px] text-gray-400 mb-4">Afina el comportamiento del bot</p>
 
-        <label className="text-[12px] font-medium text-gray-700 block mb-1.5">Business Name (default is the location name)</label>
+        <label className="text-[12px] font-medium text-gray-700 block mb-1.5">Nombre del negocio (por defecto, el del workspace)</label>
         <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder={`Enter business name (default: ${workspaceName})`}
           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-primary mb-5" />
 
         <div className="border-t border-gray-100 pt-4">
-          <p className="text-[13px] font-semibold text-gray-800">Auto-pilot mode</p>
-          <p className="text-[11px] text-gray-400 mb-3">Configure settings for the auto-pilot mode based on your business needs</p>
+          <p className="text-[13px] font-semibold text-gray-800">Modo piloto automático</p>
+          <p className="text-[11px] text-gray-400 mb-3">Ajusta el piloto automático a las necesidades de tu negocio</p>
 
-          <label className="text-[12px] font-medium text-gray-700 flex items-center gap-1 mb-1.5">Wait time before responding * <Info className="h-3 w-3 text-gray-300" /></label>
+          <label className="text-[12px] font-medium text-gray-700 flex items-center gap-1 mb-1.5">Espera antes de responder * <Info className="h-3 w-3 text-gray-300" /></label>
           <div className="flex gap-2 mb-4">
             <input type="number" min={0} value={waitTimeValue} onChange={(e) => setWaitTimeValue(Number(e.target.value))}
               className="w-24 border border-gray-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-primary" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2 text-[13px] text-primary">
-                  {waitTimeUnit === "SECONDS" ? "Seconds" : "Minutes"} <ChevronDown className="h-3.5 w-3.5" />
+                  {waitTimeUnit === "SECONDS" ? "Segundos" : "Minutos"} <ChevronDown className="h-3.5 w-3.5" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuItem onClick={() => setWaitTimeUnit("SECONDS")} className="text-xs">Seconds</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setWaitTimeUnit("MINUTES")} className="text-xs">Minutes</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setWaitTimeUnit("SECONDS")} className="text-xs">Segundos</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setWaitTimeUnit("MINUTES")} className="text-xs">Minutos</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
           <div className="flex items-center gap-6 mb-1.5 flex-wrap">
-            <span className="text-[12px] font-medium text-gray-700">Also allow this bot to respond to:</span>
-            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={respondToImages} onChange={setRespondToImages} /> Images</label>
+            <span className="text-[12px] font-medium text-gray-700">Permitir que el bot también responda a:</span>
+            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={respondToImages} onChange={setRespondToImages} /> Imágenes</label>
             <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={respondToPdfs} onChange={setRespondToPdfs} /> PDFs</label>
-            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={respondToVoiceNotes} onChange={setRespondToVoiceNotes} /> Voice Notes</label>
+            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={respondToVoiceNotes} onChange={setRespondToVoiceNotes} /> Notas de voz</label>
           </div>
-          <p className="text-[11px] text-gray-400 mb-4">Note: Responses to images, PDFs and voice notes may take slightly longer than normal replies. This feature is currently supported only in Auto-Pilot mode.</p>
+          <p className="text-[11px] text-gray-400 mb-4">Nota: responder a imágenes, PDFs y notas de voz puede tardar un poco más. Solo funciona en modo piloto automático.</p>
 
           <div className="flex items-center gap-6 mb-1.5">
-            <span className="text-[12px] font-medium text-gray-700">Send bot to sleep when I send a:</span>
-            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={sleepOnManualMessage} onChange={setSleepOnManualMessage} /> Manual Message</label>
-            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={sleepOnWorkflowMessage} onChange={setSleepOnWorkflowMessage} /> Workflow Message</label>
+            <span className="text-[12px] font-medium text-gray-700">Pausar el bot cuando yo envíe un:</span>
+            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={sleepOnManualMessage} onChange={setSleepOnManualMessage} /> Mensaje manual</label>
+            <label className="flex items-center gap-2 text-[12px] text-gray-600"><Toggle value={sleepOnWorkflowMessage} onChange={setSleepOnWorkflowMessage} /> Mensaje de automatización</label>
           </div>
-          <p className="text-[11px] text-gray-400">The bot will pause responses when the selected message type is sent. Enable both to pause on any outbound message.</p>
+          <p className="text-[11px] text-gray-400">El bot se pausará cuando envíes ese tipo de mensaje. Activa ambos para pausarlo con cualquier mensaje saliente.</p>
         </div>
       </div>
 
@@ -271,12 +285,15 @@ function KnowledgeBaseModal({ workspaceId, knowledgeBases, assignedIds, onClose,
 
   async function handleCreate() {
     setCreating(true);
-    const kb = unwrap(await createKnowledgeBase(workspaceId, `Knowledge base ${knowledgeBases.length + 1}`));
-    router.push(`/agentes/knowledge-base/${kb.id}`);
+    const ok = await attempt(async () => {
+      const kb = unwrap(await createKnowledgeBase(workspaceId, `Base de conocimiento ${knowledgeBases.length + 1}`));
+      router.push(`/agentes/knowledge-base/${kb.id}`);
+    }, "No se pudo crear la base de conocimiento.");
+    if (!ok) setCreating(false);
   }
 
   return (
-    <ModalShell icon={BookOpen} title="Knowledge Base" subtitle="Elige las bases de conocimiento que este bot usará para responder preguntas" onClose={onClose} width={560}
+    <ModalShell icon={BookOpen} title="Base de conocimiento" subtitle="Elige las bases de conocimiento que este bot usará para responder preguntas" onClose={onClose} width={560}
       footer={<><div /><Button size="sm" variant="outline" onClick={onClose}>Cerrar</Button></>}>
       <div className="px-5 py-4">
         <Button size="sm" disabled={creating} onClick={handleCreate} className="text-[12px] gap-1.5 mb-4">
@@ -371,11 +388,13 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
 
   async function handleSave() {
     setSaving(true);
-    unwrap(await updateAgentGoals(agent.id, { model, personality: prompt, goal: null, additionalInfo: null, actions }));
-    unwrap(await updateConversationSummary(agent.id, summaryEnabled, {
-      inactivityValue, inactivityUnit, minMessages, triggerWorkflow: triggerWorkflowOnSummary, saveToCustomField, emailNotification,
-    }));
-    router.refresh();
+    await attempt(async () => {
+      unwrap(await updateAgentGoals(agent.id, { model, personality: prompt, goal: null, additionalInfo: null, actions }));
+      unwrap(await updateConversationSummary(agent.id, summaryEnabled, {
+        inactivityValue, inactivityUnit, minMessages, triggerWorkflow: triggerWorkflowOnSummary, saveToCustomField, emailNotification,
+      }));
+      router.refresh();
+    }, "No se pudieron guardar los objetivos del bot.");
     setSaving(false);
   }
 
@@ -384,14 +403,16 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
   }
 
   async function handleModalSave(key: string, config: Record<string, unknown>) {
-    unwrap(await saveActionConfig(agent.id, key, config));
+    const ok = await attempt(async () => { unwrap(await saveActionConfig(agent.id, key, config)); }, "No se pudo guardar la acción.");
+    if (!ok) return;
     setActionsConfig((prev) => ({ ...prev, [key]: config }));
     setActions((prev) => (prev.includes(key) ? prev : [...prev, key]));
     router.refresh();
     setOpenModal(null);
   }
   async function handleRemoveAppointment() {
-    unwrap(await removeActionConfig(agent.id, "APPOINTMENT_BOOKING"));
+    const ok = await attempt(async () => { unwrap(await removeActionConfig(agent.id, "APPOINTMENT_BOOKING")); }, "No se pudo quitar la acción.");
+    if (!ok) return;
     setActionsConfig((prev) => { const next = { ...prev }; delete next.APPOINTMENT_BOOKING; return next; });
     setActions((prev) => prev.filter((x) => x !== "APPOINTMENT_BOOKING"));
     router.refresh();
@@ -400,25 +421,26 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
 
   async function handleToggleTool(toolId: string) {
     const next = assignedToolIds.includes(toolId) ? assignedToolIds.filter((t) => t !== toolId) : [...assignedToolIds, toolId];
+    const prev = assignedToolIds;
     setAssignedToolIds(next);
-    unwrap(await setAssignedTools(agent.id, next));
-    router.refresh();
+    const ok = await attempt(async () => { unwrap(await setAssignedTools(agent.id, next)); router.refresh(); }, "No se pudo actualizar la tool.");
+    if (!ok) setAssignedToolIds(prev);
   }
   async function handleCreateCustomTool(data: { name: string; description: string; category: string; examplePrompt?: string }) {
-    unwrap(await createCustomTool(agent.workspaceId, data as Parameters<typeof createCustomTool>[1]));
-    router.refresh();
+    await attempt(async () => { unwrap(await createCustomTool(agent.workspaceId, data as Parameters<typeof createCustomTool>[1])); router.refresh(); }, "No se pudo crear la tool.");
   }
   async function handleDeleteCustomTool(toolId: string) {
-    setAssignedToolIds((prev) => prev.filter((t) => t !== toolId));
-    unwrap(await deleteCustomTool(toolId));
-    router.refresh();
+    if (!confirm("¿Eliminar esta tool personalizada?")) return;
+    const ok = await attempt(async () => { unwrap(await deleteCustomTool(toolId)); router.refresh(); }, "No se pudo eliminar la tool.");
+    if (ok) setAssignedToolIds((prev) => prev.filter((t) => t !== toolId));
   }
 
   async function handleToggleKnowledgeBase(id: string) {
     const next = knowledgeBaseIds.includes(id) ? knowledgeBaseIds.filter((k) => k !== id) : [...knowledgeBaseIds, id];
+    const prev = knowledgeBaseIds;
     setKnowledgeBaseIds(next);
-    unwrap(await setAgentKnowledgeBases(agent.id, next));
-    router.refresh();
+    const ok = await attempt(async () => { unwrap(await setAgentKnowledgeBases(agent.id, next)); router.refresh(); }, "No se pudo actualizar la base de conocimiento.");
+    if (!ok) setKnowledgeBaseIds(prev);
   }
 
   async function handleAttachFile(file: File) {
@@ -442,7 +464,12 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
     const nextHistory = [...chatHistory, { role: "user" as const, content: displayMsg }];
     setChatHistory(nextHistory);
     setChatBusy(true);
-    const result = unwrap(await testAgentChat(agent.id, chatHistory, msg || `(archivo adjunto: ${chatAttachment?.name})`, chatAttachment ? { url: chatAttachment.url, kind: chatAttachment.kind } : null));
+    let result: { reply?: string; error?: string };
+    try {
+      result = unwrap(await testAgentChat(agent.id, chatHistory, msg || `(archivo adjunto: ${chatAttachment?.name})`, chatAttachment ? { url: chatAttachment.url, kind: chatAttachment.kind } : null));
+    } catch (e) {
+      result = { error: e instanceof Error ? e.message : "No se pudo contactar al bot." };
+    }
     setChatAttachment(null);
     setChatBusy(false);
     if (!result.reply) { setChatError(result.error ?? "Error desconocido."); return; }
@@ -471,7 +498,12 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
         const uploadResult = await uploadVoiceNote(fd);
         if (!uploadResult.url) { setChatError(uploadResult.error ?? "Error desconocido."); setChatBusy(false); return; }
         const { transcribeVoiceNote } = await import("@/app/actions/ai-chat");
-        const transcript = unwrap(await transcribeVoiceNote(uploadResult.url));
+        let transcript: { text?: string; error?: string };
+        try {
+          transcript = unwrap(await transcribeVoiceNote(uploadResult.url));
+        } catch (e) {
+          transcript = { error: e instanceof Error ? e.message : "No se pudo transcribir la nota de voz." };
+        }
         setChatBusy(false);
         if (!transcript.text) { setChatError(transcript.error ?? "Error desconocido."); return; }
         setChatInput(transcript.text);
@@ -491,7 +523,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
     stopTimer();
   }
 
-  const currentAgentSummary = { status: agent.status === "AUTO_PILOT" ? "Auto Pilot" : agent.status === "SUGGESTIVE" ? "Suggestive" : "Off", channels: agent.channels.map((c) => CHANNEL_LABEL[c]) };
+  const currentAgentSummary = { status: agent.status === "AUTO_PILOT" ? "Piloto automático" : agent.status === "SUGGESTIVE" ? "Sugerencias" : "Apagado", channels: agent.channels.map((c) => CHANNEL_LABEL[c]) };
 
   return (
     <div className="py-6 grid grid-cols-[1fr_380px] gap-5 items-start max-w-6xl mx-auto">
@@ -501,7 +533,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
           <h2 className="text-[16px] font-bold text-gray-900">Prompt</h2>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="text-[11px] text-primary font-medium flex items-center gap-0.5">Add Custom Value <ChevronDown className="h-3 w-3" /></button>
+              <button className="text-[11px] text-primary font-medium flex items-center gap-0.5">Insertar variable <ChevronDown className="h-3 w-3" /></button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {CUSTOM_VALUES.map((v) => (
@@ -527,11 +559,11 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
           </DropdownMenu>
         </div>
         <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)}
-          placeholder="You are a bot for {{ai.business_name}}, tasked to assist customers…"
+          placeholder="Eres el asistente de {{ai.business_name}} y ayudas a los clientes…"
           className="w-full h-[360px] border border-gray-200 rounded-lg p-3.5 text-[12.5px] outline-none resize-none text-gray-700 leading-relaxed overflow-y-auto focus:ring-1 focus:ring-primary" />
-        <p className="text-[11px] text-gray-400 mt-2">A good prompt will allow the bot to better interpret and respond appropriately. <span className="text-primary">Prompt Guidelines</span></p>
+        <p className="text-[11px] text-gray-400 mt-2">Un buen prompt ayuda al bot a entender mejor y responder adecuadamente. <span className="text-primary">Guía para escribir prompts</span></p>
 
-        <p className="text-[12px] font-semibold text-gray-700 mt-5 mb-2">Setup your Actions</p>
+        <p className="text-[12px] font-semibold text-gray-700 mt-5 mb-2">Configura las acciones</p>
         <div className="flex flex-wrap gap-2">
           {ACTION_OPTIONS.map((a) => (
             <button key={a.key} onClick={() => handlePillClick(a.key)}
@@ -542,50 +574,50 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
           ))}
           <button onClick={() => setOpenModal("TOOLKIT")}
             className="flex items-center gap-1.5 text-[12px] font-medium px-3.5 py-2 rounded-lg border border-primary bg-primary/5 text-primary transition-colors">
-            <Wrench className="h-3.5 w-3.5" /> Tools &amp; APIs ({assignedToolIds.length})
+            <Wrench className="h-3.5 w-3.5" /> Tools ({assignedToolIds.length})
           </button>
           <button onClick={() => setOpenModal("KNOWLEDGE_BASE")}
             className="flex items-center gap-1.5 text-[12px] font-medium px-3.5 py-2 rounded-lg border border-primary bg-primary/5 text-primary transition-colors">
-            <BookOpen className="h-3.5 w-3.5" /> Knowledge Base ({knowledgeBaseIds.length})
+            <BookOpen className="h-3.5 w-3.5" /> Base de conocimiento ({knowledgeBaseIds.length})
           </button>
         </div>
 
         {/* Preferences — Conversation Summary */}
         <div className="mt-6 pt-5 border-t border-gray-100">
-          <p className="text-[13px] font-semibold text-gray-800 mb-3">Preferences</p>
+          <p className="text-[13px] font-semibold text-gray-800 mb-3">Preferencias</p>
           <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
-            <ModalToggle value={summaryEnabled} onChange={setSummaryEnabled} /> Enable Conversation Summary
+            <ModalToggle value={summaryEnabled} onChange={setSummaryEnabled} /> Activar resumen de la conversación
           </label>
           {summaryEnabled && (
             <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-              <p className="text-[12px] font-semibold text-gray-700 flex items-center gap-1">Conversation Summary <Info className="h-3 w-3 text-gray-300" /></p>
+              <p className="text-[12px] font-semibold text-gray-700 flex items-center gap-1">Resumen de la conversación <Info className="h-3 w-3 text-gray-300" /></p>
               <div>
-                <FieldLabel required>Set Inactivity Time</FieldLabel>
-                <FieldHint>A conversation summary will be generated automatically when there&apos;s no reply from the contact or the bot for the selected time.</FieldHint>
+                <FieldLabel required>Tiempo de inactividad</FieldLabel>
+                <FieldHint>Se generará un resumen automáticamente cuando ni el contacto ni el bot respondan durante el tiempo elegido.</FieldHint>
                 <div className="flex gap-2 mt-1.5">
                   <TextInput type="number" min={1} value={inactivityValue} onChange={(e) => setInactivityValue(Number(e.target.value))} className="w-24" />
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className="border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-gray-600 flex items-center gap-1.5">{inactivityUnit} <ChevronDown className="h-3.5 w-3.5" /></button>
+                      <button className="border border-gray-200 rounded-lg px-3 py-2 text-[12.5px] text-gray-600 flex items-center gap-1.5">{inactivityUnit === "Hours" ? "Horas" : "Minutos"} <ChevronDown className="h-3.5 w-3.5" /></button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
-                      {["Minutes", "Hours"].map((u) => <DropdownMenuItem key={u} onClick={() => setInactivityUnit(u)} className="text-xs">{u}</DropdownMenuItem>)}
+                      {["Minutes", "Hours"].map((u) => <DropdownMenuItem key={u} onClick={() => setInactivityUnit(u)} className="text-xs">{u === "Hours" ? "Horas" : "Minutos"}</DropdownMenuItem>)}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
               </div>
               <div>
-                <FieldLabel required>Minimum Messages required to generate Summary</FieldLabel>
-                <FieldHint>A conversation summary is generated when there&apos;s no activity for the set time and the conversation has at least the minimum number of messages configured.</FieldHint>
+                <FieldLabel required>Mínimo de mensajes para generar el resumen</FieldLabel>
+                <FieldHint>El resumen se genera cuando no hay actividad durante el tiempo indicado y la conversación tiene al menos el mínimo de mensajes configurado.</FieldHint>
                 <div className="flex items-center gap-1 mt-1.5">
                   <TextInput type="number" min={1} value={minMessages} onChange={(e) => setMinMessages(Number(e.target.value))} className="w-20 text-center" />
                   <button onClick={() => setMinMessages((v) => Math.max(1, v - 1))} className="h-9 w-9 flex items-center justify-center border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50">−</button>
                   <button onClick={() => setMinMessages((v) => v + 1)} className="h-9 w-9 flex items-center justify-center border border-gray-200 rounded-lg text-gray-500 hover:bg-gray-50">+</button>
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-[12px] text-gray-700"><input type="checkbox" checked={triggerWorkflowOnSummary} onChange={(e) => setTriggerWorkflowOnSummary(e.target.checked)} className="accent-primary h-3.5 w-3.5" /> Trigger a workflow when summary or transcript is generated</label>
-              <label className="flex items-center gap-2 text-[12px] text-gray-700"><input type="checkbox" checked={saveToCustomField} onChange={(e) => setSaveToCustomField(e.target.checked)} className="accent-primary h-3.5 w-3.5" /> Save to custom field</label>
-              <label className="flex items-center gap-2 text-[12px] text-gray-700"><ModalToggle value={emailNotification} onChange={setEmailNotification} /> Receive email notification for conversation summary</label>
+              <label className="flex items-center gap-2 text-[12px] text-gray-700"><input type="checkbox" checked={triggerWorkflowOnSummary} onChange={(e) => setTriggerWorkflowOnSummary(e.target.checked)} className="accent-primary h-3.5 w-3.5" /> Disparar una automatización al generar el resumen o la transcripción</label>
+              <label className="flex items-center gap-2 text-[12px] text-gray-700"><input type="checkbox" checked={saveToCustomField} onChange={(e) => setSaveToCustomField(e.target.checked)} className="accent-primary h-3.5 w-3.5" /> Guardar en un campo personalizado</label>
+              <label className="flex items-center gap-2 text-[12px] text-gray-700"><ModalToggle value={emailNotification} onChange={setEmailNotification} /> Recibir el resumen por email</label>
             </div>
           )}
         </div>
@@ -600,7 +632,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
       <div className="bg-white border border-gray-200 rounded-xl flex flex-col h-[640px] sticky top-6">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <span className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
-            <Sparkles className="h-4 w-4 text-primary" /> Test Your Bot
+            <Sparkles className="h-4 w-4 text-primary" /> Prueba tu bot
           </span>
           <button onClick={() => { setChatHistory([]); setChatError(""); setChatAttachment(null); }} title="Reiniciar" className="text-gray-400 hover:text-gray-700">
             <RotateCcw className="h-3.5 w-3.5" />
@@ -667,7 +699,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
             </button>
             <input value={chatInput} onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSend(); } }}
-              placeholder="Send a message" disabled={chatBusy}
+              placeholder="Escribe un mensaje" disabled={chatBusy}
               className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-primary disabled:opacity-60" />
             <button onClick={handleSend} disabled={chatBusy || (!chatInput.trim() && !chatAttachment)}
               className="h-9 w-9 flex items-center justify-center rounded-lg bg-primary text-white disabled:opacity-40 hover:bg-primary/90 shrink-0">
@@ -765,15 +797,15 @@ function AgentDashboardTab({ agent }: { agent: Agent }) {
     <div className="max-w-4xl mx-auto py-6 space-y-4">
       <div className="grid grid-cols-4 gap-4">
         {[
-          ["Total Unique Contacts", null],
-          ["Total Actions Triggered", null],
-          ["Total Appointment Booked", null],
-          ["Time Saved", null],
+          ["Contactos únicos", null],
+          ["Acciones ejecutadas", null],
+          ["Citas agendadas", null],
+          ["Tiempo ahorrado", null],
         ].map(([label]) => (
           <div key={label} className="border border-gray-200 rounded-xl p-4 bg-white">
             <p className="text-[12px] text-gray-500 font-medium mb-2">{label}</p>
             <p className="text-[26px] font-bold text-gray-900">-</p>
-            <p className="text-[11px] text-gray-400 mt-1">Data for the selected timeframe isn&apos;t available.</p>
+            <p className="text-[11px] text-gray-400 mt-1">No hay datos para el período seleccionado.</p>
           </div>
         ))}
       </div>
@@ -798,9 +830,9 @@ export function AgentEditorClient({ agent, workspaceName, otherAgents, users, ta
   );
 
   const TABS: { key: typeof tab; label: string }[] = [
-    { key: "settings", label: "Bot Settings" },
-    { key: "goals", label: "Bot Goals" },
-    { key: "dashboard", label: "Dashboard" },
+    { key: "settings", label: "Configuración del bot" },
+    { key: "goals", label: "Objetivos del bot" },
+    { key: "dashboard", label: "Resumen" },
   ];
 
   return (
@@ -811,7 +843,7 @@ export function AgentEditorClient({ agent, workspaceName, otherAgents, users, ta
           <span className="text-gray-300">/</span>
         </div>
         <h1 className="text-[22px] font-bold text-gray-900">{agent.name}</h1>
-        <p className="text-[13px] text-gray-400 mb-4">Unlock the power of automated conversations</p>
+        <p className="text-[13px] text-gray-400 mb-4">Automatiza tus conversaciones</p>
         <div className="flex items-center gap-5">
           {TABS.map((t) => (
             <button key={t.key} id={t.key === "goals" ? "tab-goals-btn" : undefined} onClick={() => setTab(t.key)}

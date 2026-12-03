@@ -3,12 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
 import { AgentesClient } from "@/components/agentes/agentes-client";
 
+// Texto con el que la tool book_appointment registra las citas que agenda la IA.
+const AI_BOOKING_PREFIX = "Cita agendada por el agente IA";
+
 export default async function AgentesPage() {
   const ctx = await getActiveWorkspace();
   if (!ctx) redirect("/login");
   const workspaceId = ctx.workspace.id;
+  const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
 
-  const [agents, aiConversations, knowledgeBases] = await Promise.all([
+  const [agents, aiConversations, knowledgeBases, aiBookings] = await Promise.all([
     prisma.aIAgent.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "asc" },
@@ -17,16 +21,25 @@ export default async function AgentesPage() {
       where: { workspaceId, isAiHandled: true },
       include: {
         lead: { select: { firstName: true, lastName: true } },
-        messages: { orderBy: { sentAt: "desc" }, take: 1 },
+        messages: {
+          where: { direction: "OUTBOUND", senderId: null },
+          select: { sentAt: true },
+          orderBy: { sentAt: "desc" },
+          take: 500,
+        },
         _count: { select: { messages: true } },
       },
       orderBy: { lastMessageAt: "desc" },
-      take: 50,
+      take: 500,
     }),
     prisma.knowledgeBase.findMany({
       where: { workspaceId },
       include: { _count: { select: { items: true } } },
       orderBy: { createdAt: "desc" },
+    }),
+    prisma.activity.findMany({
+      where: { workspaceId, type: "APPOINTMENT_CREATED", description: { startsWith: AI_BOOKING_PREFIX }, createdAt: { gte: since } },
+      select: { createdAt: true },
     }),
   ]);
 
@@ -38,10 +51,12 @@ export default async function AgentesPage() {
 
   const serializedConversations = aiConversations.map((c) => ({
     id: c.id,
+    leadId: c.leadId,
     channel: c.channel,
     leadName: c.lead ? `${c.lead.firstName} ${c.lead.lastName ?? ""}`.trim() : "Sin contacto",
-    lastMessageAt: c.messages[0]?.sentAt.toISOString() ?? c.lastMessageAt?.toISOString() ?? null,
+    lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     messageCount: c._count.messages,
+    aiReplyDates: c.messages.map((m) => m.sentAt.toISOString()),
   }));
 
   const serializedKnowledgeBases = knowledgeBases.map((k) => ({
@@ -56,6 +71,7 @@ export default async function AgentesPage() {
     <AgentesClient
       agents={serializedAgents}
       conversations={serializedConversations}
+      aiBookingDates={aiBookings.map((b) => b.createdAt.toISOString())}
       workspaceId={workspaceId}
       knowledgeBases={serializedKnowledgeBases}
     />

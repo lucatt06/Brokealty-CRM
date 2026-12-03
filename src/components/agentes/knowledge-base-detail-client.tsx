@@ -20,31 +20,31 @@ type KnowledgeItem = {
 type KnowledgeBaseDetail = { id: string; name: string; description: string | null; items: KnowledgeItem[] };
 
 const SOURCE_TABS = [
-  { key: "ALL", label: "All" },
-  { key: "URL", label: "Web crawler" },
+  { key: "ALL", label: "Todos" },
+  { key: "URL", label: "Sitio web" },
   { key: "PREGUNTA_FRECUENTE", label: "FAQ" },
-  { key: "TABLA", label: "Tables" },
-  { key: "TEXTO", label: "Rich text" },
-  { key: "ARCHIVO", label: "Files" },
+  { key: "TABLA", label: "Tablas" },
+  { key: "TEXTO", label: "Texto" },
+  { key: "ARCHIVO", label: "Archivos" },
 ] as const;
 type TabKey = (typeof SOURCE_TABS)[number]["key"];
 
 const TYPE_META: Record<KnowledgeItemType, { label: string; Icon: React.ElementType }> = {
-  URL: { label: "Web crawler", Icon: Globe },
+  URL: { label: "Sitio web", Icon: Globe },
   PREGUNTA_FRECUENTE: { label: "FAQ", Icon: HelpCircle },
-  TEXTO: { label: "Rich text", Icon: FileText },
-  ARCHIVO: { label: "Files", Icon: Upload },
-  TABLA: { label: "Tables", Icon: Table2 },
+  TEXTO: { label: "Texto", Icon: FileText },
+  ARCHIVO: { label: "Archivos", Icon: Upload },
+  TABLA: { label: "Tablas", Icon: Table2 },
 };
 
 const TAB_PANEL_META: Record<Exclude<TabKey, "ALL">, {
   countLabel: string; addLabel: string; emptyTitle: string; emptyDesc: string; Icon: React.ElementType;
 }> = {
-  URL: { countLabel: "URLs", addLabel: "Add website", emptyTitle: "No websites added yet", emptyDesc: "Add a website to start building your knowledge base.", Icon: Globe },
-  PREGUNTA_FRECUENTE: { countLabel: "FAQs", addLabel: "Add FAQ", emptyTitle: "No FAQs added yet", emptyDesc: "Add FAQs to help your agent answer common questions instantly.", Icon: HelpCircle },
-  TABLA: { countLabel: "Tables", addLabel: "Add table", emptyTitle: "No tables added yet", emptyDesc: "Upload a table from your computer or import one from Google Sheets to get started.", Icon: Table2 },
-  TEXTO: { countLabel: "Rich text", addLabel: "Add rich text", emptyTitle: "No rich text added yet", emptyDesc: "Create rich text content to give your agent detailed instructions or context.", Icon: FileText },
-  ARCHIVO: { countLabel: "Files", addLabel: "Add file", emptyTitle: "No files added yet", emptyDesc: "Upload files to add reference material for your agent.", Icon: Upload },
+  URL: { countLabel: "URLs", addLabel: "Agregar sitio web", emptyTitle: "Aún no hay sitios web", emptyDesc: "Agrega un sitio web para empezar a construir la base de conocimiento.", Icon: Globe },
+  PREGUNTA_FRECUENTE: { countLabel: "FAQs", addLabel: "Agregar FAQ", emptyTitle: "Aún no hay preguntas frecuentes", emptyDesc: "Agrega preguntas frecuentes para que el agente responda al instante.", Icon: HelpCircle },
+  TABLA: { countLabel: "Tablas", addLabel: "Agregar tabla", emptyTitle: "Aún no hay tablas", emptyDesc: "Sube una tabla (CSV o Excel) desde tu computadora.", Icon: Table2 },
+  TEXTO: { countLabel: "Textos", addLabel: "Agregar texto", emptyTitle: "Aún no hay textos", emptyDesc: "Escribe textos con instrucciones o contexto detallado para el agente.", Icon: FileText },
+  ARCHIVO: { countLabel: "Archivos", addLabel: "Agregar archivo", emptyTitle: "Aún no hay archivos", emptyDesc: "Sube archivos con material de referencia para el agente.", Icon: Upload },
 };
 
 export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
@@ -74,37 +74,46 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
   async function handleSaveName() {
     const next = nameDraft.trim();
     if (!next || next === name) { setEditingName(false); setNameDraft(name); return; }
+    const prevName = name;
     setName(next);
     setEditingName(false);
-    unwrap(await renameKnowledgeBase(kb.id, next));
-    router.refresh();
+    try {
+      unwrap(await renameKnowledgeBase(kb.id, next));
+      router.refresh();
+    } catch (e) {
+      setName(prevName); setNameDraft(prevName);
+      alert(e instanceof Error && e.message ? e.message : "No se pudo renombrar la base.");
+    }
+  }
+
+  async function addItem(input: Parameters<typeof addKnowledgeItem>[1]) {
+    try {
+      const item = unwrap(await addKnowledgeItem(kb.id, input));
+      setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
+      resetForm();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "No se pudo agregar el contenido.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleAddText() {
     if (!title.trim() || !content.trim()) { setError("Completa el título y el contenido."); return; }
     setBusy(true);
-    const item = unwrap(await addKnowledgeItem(kb.id, { type: "TEXTO", title: title.trim(), content: content.trim() }));
-    setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
-    setBusy(false);
-    resetForm();
+    await addItem({ type: "TEXTO", title: title.trim(), content: content.trim() });
   }
 
   async function handleAddFaq() {
     if (!title.trim() || !answer.trim()) { setError("Completa la pregunta y la respuesta."); return; }
     setBusy(true);
-    const item = unwrap(await addKnowledgeItem(kb.id, { type: "PREGUNTA_FRECUENTE", title: title.trim(), content: answer.trim() }));
-    setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
-    setBusy(false);
-    resetForm();
+    await addItem({ type: "PREGUNTA_FRECUENTE", title: title.trim(), content: answer.trim() });
   }
 
   async function handleAddUrl() {
     if (!title.trim() || !sourceUrl.trim()) { setError("Completa el título y la URL."); return; }
     setBusy(true);
-    const item = unwrap(await addKnowledgeItem(kb.id, { type: "URL", title: title.trim(), sourceUrl: sourceUrl.trim() }));
-    setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
-    setBusy(false);
-    resetForm();
+    await addItem({ type: "URL", title: title.trim(), sourceUrl: sourceUrl.trim() });
   }
 
   async function handleFileChosen(file: File) {
@@ -114,10 +123,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
     fd.append("file", file);
     const result = await uploadKnowledgeFile(fd);
     if (result.error) { setError(result.error); setBusy(false); return; }
-    const item = unwrap(await addKnowledgeItem(kb.id, { type: "ARCHIVO", title: file.name, fileUrl: result.url }));
-    setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
-    setBusy(false);
-    resetForm();
+    await addItem({ type: "ARCHIVO", title: file.name, fileUrl: result.url });
   }
 
   async function handleTableChosen(file: File) {
@@ -127,15 +133,17 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
     fd.append("file", file);
     const result = await uploadKnowledgeTable(fd);
     if (result.error) { setError(result.error); setBusy(false); return; }
-    const item = unwrap(await addKnowledgeItem(kb.id, { type: "TABLA", title: file.name, fileUrl: result.url }));
-    setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
-    setBusy(false);
-    resetForm();
+    await addItem({ type: "TABLA", title: file.name, fileUrl: result.url });
   }
 
   async function handleRemove(id: string) {
-    setItems((prev) => prev.filter((i) => i.id !== id));
-    unwrap(await removeKnowledgeItem(id));
+    if (!confirm("¿Quitar este contenido de la base de conocimiento?")) return;
+    try {
+      unwrap(await removeKnowledgeItem(id));
+      setItems((prev) => prev.filter((i) => i.id !== id));
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : "No se pudo quitar el contenido.");
+    }
   }
 
   function openAdd(type: KnowledgeItemType) {
@@ -238,7 +246,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
                     onBlur={handleSaveName}
                     className="text-[18px] font-bold text-gray-900 border border-primary rounded-md px-1.5 py-0.5 outline-none" />
                 ) : (
-                  <h1 className="text-[18px] font-bold text-gray-900">Knowledge base - {name}</h1>
+                  <h1 className="text-[18px] font-bold text-gray-900">{name}</h1>
                 )}
                 {!editingName && (
                   <button onClick={() => { setNameDraft(name); setEditingName(true); }} className="text-gray-400 hover:text-primary"><Pencil className="h-3.5 w-3.5" /></button>
@@ -250,11 +258,11 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
           <div className="flex items-center gap-1 border border-gray-200 rounded-lg p-1 bg-gray-50">
             <button onClick={() => setView("sources")}
               className={`text-[12px] font-medium px-3 py-1.5 rounded-md transition-colors ${view === "sources" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500"}`}>
-              Knowledge sources
+              Fuentes de conocimiento
             </button>
             <button onClick={() => setView("gaps")}
               className={`text-[12px] font-medium px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 ${view === "gaps" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500"}`}>
-              Knowledge gaps <span className="text-[10px] bg-gray-200 text-gray-600 px-1.5 rounded-full">0</span>
+              Brechas <span className="text-[10px] bg-gray-200 text-gray-600 px-1.5 rounded-full">0</span>
             </button>
           </div>
         </div>
@@ -285,10 +293,20 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
                 <div className="h-14 w-14 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-center">
                   <FileText className="h-6 w-6" />
                 </div>
-                <span className="text-[13px] font-semibold text-gray-600">No knowledge sources added!!</span>
+                <span className="text-[13px] font-semibold text-gray-600">Aún no hay fuentes de conocimiento</span>
                 <span className="text-[12px] text-gray-400 max-w-md text-center">
-                  Start by clicking on one of the options above to add content from websites, FAQs, or other sources. This will help your bot respond accurately to user questions.
+                  Agrega contenido de sitios web, preguntas frecuentes u otras fuentes. Así el bot responderá con precisión.
                 </span>
+                <div className="flex flex-wrap justify-center gap-2 mt-1">
+                  {(Object.keys(TAB_PANEL_META) as Array<Exclude<TabKey, "ALL">>).map((k) => {
+                    const m = TAB_PANEL_META[k];
+                    return (
+                      <Button key={k} size="sm" variant="outline" onClick={() => { setSourceTab(k); openAdd(k); }} className="text-[12px] gap-1.5">
+                        <m.Icon className="h-3.5 w-3.5" /> {m.addLabel}
+                      </Button>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <div className="space-y-2">{filtered.map((item) => itemRow(item, true))}</div>
@@ -323,8 +341,8 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
                     <span className="text-[12px] text-gray-400 max-w-sm text-center">{meta.emptyDesc}</span>
                     {sourceTab === "TABLA" ? (
                       <div className="flex items-center gap-2 mt-1.5">
-                        <Button size="sm" variant="outline" onClick={() => tableInputRef.current?.click()}>Upload from computer</Button>
-                        <Button size="sm" disabled title="Requiere conectar Google Sheets (próximamente)">Import from Google Sheets</Button>
+                        <Button size="sm" variant="outline" onClick={() => tableInputRef.current?.click()}>Subir desde la computadora</Button>
+                        <Button size="sm" disabled title="Requiere conectar Google Sheets (próximamente)">Importar desde Google Sheets</Button>
                       </div>
                     ) : (
                       <Button size="sm" onClick={() => openAdd(sourceTab)} className="mt-1.5 gap-1.5"><Plus className="h-3.5 w-3.5" /> {meta.addLabel}</Button>

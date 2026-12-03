@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Sparkles, Search, ChevronDown, Pencil, Trash2, BookOpen } from "lucide-react";
+import { Plus, Search, ChevronDown, Pencil, Trash2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -43,33 +43,39 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
 
   async function handleCreate() {
     setCreating(true);
-    const kb = unwrap(await createKnowledgeBase(workspaceId, `Knowledge base ${bases.length + 1}`));
-    router.push(`/agentes/knowledge-base/${kb.id}`);
+    try {
+      const kb = unwrap(await createKnowledgeBase(workspaceId, `Base de conocimiento ${bases.length + 1}`));
+      router.push(`/agentes/knowledge-base/${kb.id}`);
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : "No se pudo crear la base de conocimiento.");
+      setCreating(false);
+    }
   }
 
   async function handleDelete(id: string) {
     if (!confirm("¿Eliminar esta base de conocimiento? Se quitará de todos los agentes que la usen.")) return;
     setDeletingId(id);
-    unwrap(await deleteKnowledgeBase(id));
-    router.refresh();
-    setDeletingId(null);
+    try {
+      unwrap(await deleteKnowledgeBase(id));
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : "No se pudo eliminar la base de conocimiento.");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-[15px] font-bold text-gray-900">Knowledge base</h2>
+          <h2 className="text-[15px] font-bold text-gray-900">Base de conocimiento</h2>
           <p className="text-[12px] text-gray-400">Crea y administra las bases de conocimiento reutilizables para tus agentes</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[12px] text-gray-500">Knowledge base quota <span className="font-semibold text-gray-700">{bases.length} / {QUOTA}</span></span>
-          <Button variant="outline" size="sm" disabled className="text-[12px] gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Create with AI
-            <span className="text-[9px] font-semibold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">Beta</span>
-          </Button>
+          <span className="text-[12px] text-gray-500">Uso de la base de conocimiento <span className="font-semibold text-gray-700">{bases.length} / {QUOTA}</span></span>
           <Button size="sm" disabled={creating || bases.length >= QUOTA} onClick={handleCreate} className="text-[12px] gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> {creating ? "Creando…" : "Create knowledge base"}
+            <Plus className="h-3.5 w-3.5" /> {creating ? "Creando…" : "Crear base de conocimiento"}
           </Button>
         </div>
       </div>
@@ -89,7 +95,7 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
         </DropdownMenu>
         <div className="relative w-[260px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-300" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search knowledge base"
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar base de conocimiento"
             className="w-full pl-8 pr-3 py-2 text-[12px] border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-primary bg-white" />
         </div>
       </div>
@@ -98,11 +104,11 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
         <table className="w-full text-[12px]">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-4">Name</th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">KB gaps</th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Last updated</th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Created at</th>
-              <th className="w-20 text-left font-semibold text-gray-500 py-2.5 px-3">Actions</th>
+              <th className="text-left font-semibold text-gray-500 py-2.5 px-4">Nombre</th>
+              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Brechas</th>
+              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Actualizado</th>
+              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Creada</th>
+              <th className="w-20 text-left font-semibold text-gray-500 py-2.5 px-3">Acciones</th>
             </tr>
           </thead>
           <tbody>
