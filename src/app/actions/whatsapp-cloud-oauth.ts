@@ -40,7 +40,7 @@ async function completeWhatsAppCloudSignup__impl(
 
   const info = await getPhoneNumberInfo(phoneNumberId, accessToken).catch(() => null);
 
-  const webhookBase = process.env.WEBHOOK_BASE_URL;
+  const webhookBase = process.env.WEBHOOK_BASE_URL || process.env.APP_URL;
   const webhookUrl = webhookBase ? `${webhookBase}/api/webhooks/whatsapp-cloud` : null;
 
   await prisma.integration.upsert({

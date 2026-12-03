@@ -1,10 +1,11 @@
 import crypto from "crypto";
+import { UserError } from "@/lib/action-error";
 
 const ALGORITHM = "aes-256-gcm";
 
 function getKey() {
   const secret = process.env.ENCRYPTION_KEY;
-  if (!secret) throw new Error("Configura ENCRYPTION_KEY en .env.local para cifrar credenciales.");
+  if (!secret) throw new UserError("No se pueden guardar credenciales: falta configurar ENCRYPTION_KEY en el servidor. Avisa al administrador de la plataforma.");
   return crypto.createHash("sha256").update(secret).digest();
 }
 

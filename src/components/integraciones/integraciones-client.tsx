@@ -57,11 +57,30 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
   const [polling, setPolling] = useState(false);
   const [keyModal, setKeyModal] = useState<AiProvider | null>(null);
   const [resendModal, setResendModal] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopPolling() {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
+    setPolling(false);
+  }
+  useEffect(() => stopPolling, []);
+
+  /** Ejecuta una acción y muestra el error en vez de dejar una promesa rechazada sin aviso. */
+  async function attempt(fn: () => Promise<void>, fallback: string) {
+    try {
+      await fn();
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : fallback);
+    }
+  }
 
   useEffect(() => {
     const status = searchParams.get("google_calendar");
     if (!status) return;
     if (status === "error") alert("No se pudo conectar Google Calendar. Intenta de nuevo.");
+    if (status === "not_configured") alert("Google Calendar todavía no está habilitado en este servidor (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET). Pídele al administrador de la plataforma que lo configure.");
     router.replace("/integraciones");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
@@ -80,15 +99,20 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
   }
 
   function pollUntilConnected() {
+    stopPolling();
     setPolling(true);
     let attempts = 0;
-    const interval = setInterval(async () => {
+    pollRef.current = setInterval(async () => {
       attempts++;
-      const status = unwrap(await getWhatsAppStatus(workspaceId));
-      if (status.connected || attempts > 30) {
-        clearInterval(interval);
-        setPolling(false);
-        if (status.connected) {
+      let connected = false;
+      try {
+        connected = unwrap(await getWhatsAppStatus(workspaceId)).connected;
+      } catch {
+        // Un fallo puntual al consultar el estado no corta la espera; se reintenta en el siguiente ciclo.
+      }
+      if (connected || attempts > 30) {
+        stopPolling();
+        if (connected) {
           setQrModal(null);
           router.refresh();
         }
@@ -98,26 +122,22 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
 
   async function handleDisconnectWhatsApp() {
     if (!confirm("¿Desconectar WhatsApp? Tendrás que escanear el QR de nuevo para reconectar.")) return;
-    unwrap(await disconnectWhatsAppEvolution(workspaceId));
-    router.refresh();
+    await attempt(async () => { unwrap(await disconnectWhatsAppEvolution(workspaceId)); }, "No se pudo desconectar WhatsApp.");
   }
 
   async function handleDisconnectResend() {
     if (!confirm("¿Desconectar Email? Se dejarán de enviar correos hasta que lo vuelvas a conectar.")) return;
-    unwrap(await removeResendConfig(workspaceId));
-    router.refresh();
+    await attempt(async () => { unwrap(await removeResendConfig(workspaceId)); }, "No se pudo desconectar el email.");
   }
 
   async function handleDisconnectGoogleCalendar() {
     if (!confirm("¿Desconectar Google Calendar? Tus citas nuevas dejarán de sincronizarse hasta que lo vuelvas a conectar.")) return;
-    unwrap(await removeGoogleCalendarConfig(workspaceId));
-    router.refresh();
+    await attempt(async () => { unwrap(await removeGoogleCalendarConfig(workspaceId)); }, "No se pudo desconectar Google Calendar.");
   }
 
   async function handleDisconnectWhatsAppCloud() {
     if (!confirm("¿Desconectar WhatsApp? Se dejarán de recibir y responder mensajes por este canal hasta que lo vuelvas a conectar.")) return;
-    unwrap(await removeWhatsAppCloudConfig(workspaceId));
-    router.refresh();
+    await attempt(async () => { unwrap(await removeWhatsAppCloudConfig(workspaceId)); }, "No se pudo desconectar WhatsApp.");
   }
 
   return (
@@ -249,7 +269,10 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
                       {row?.maskedValue ? "Actualizar" : "Agregar key"}
                     </button>
                     {row?.maskedValue && (
-                      <button onClick={async () => { unwrap(await removeAiApiKey(workspaceId, p.type)); router.refresh(); }}
+                      <button onClick={async () => {
+                        if (!confirm(`¿Quitar la key de ${p.label}? Tus agentes usarán la key compartida (con límites) hasta que agregues otra.`)) return;
+                        await attempt(async () => { unwrap(await removeAiApiKey(workspaceId, p.type)); }, "No se pudo quitar la key.");
+                      }}
                         className="text-[12.5px] font-medium text-red-500 hover:bg-red-50 rounded-md px-2.5 py-1.5 transition-colors">
                         Quitar
                       </button>
@@ -264,7 +287,8 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
 
       <AnimatePresence>
         {qrModal && (
-          <QrModal base64={qrModal.base64} pairingCode={qrModal.pairingCode} polling={polling} onClose={() => setQrModal(null)} />
+          <QrModal base64={qrModal.base64} pairingCode={qrModal.pairingCode} polling={polling} regenerating={connecting}
+            onRegenerate={handleConnectWhatsApp} onClose={() => { stopPolling(); setQrModal(null); }} />
         )}
         {keyModal && (
           <AiKeyModal
@@ -286,13 +310,22 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
   );
 }
 
-function QrModal({ base64, polling, onClose }: { base64: string | null; pairingCode: string | null; polling: boolean; onClose: () => void }) {
+function QrModal({ base64, polling, regenerating, onRegenerate, onClose }: {
+  base64: string | null; pairingCode: string | null; polling: boolean; regenerating: boolean; onRegenerate: () => void; onClose: () => void;
+}) {
   return (
     <ModalShell icon={MessageCircle} iconColor="text-green-600" iconBg="bg-green-50"
       title="Conectar WhatsApp" subtitle="Escanea el código con tu teléfono" onClose={onClose}
       width={420}
       footer={<div className="flex-1 flex items-center justify-center text-[12px] text-muted-foreground">
-        {polling ? <span className="flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Esperando que escanees…</span> : "Cerrar cuando termines"}
+        {polling ? <span className="flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Esperando que escanees…</span> : (
+          <span className="flex items-center gap-2">
+            El código venció.
+            <button onClick={onRegenerate} disabled={regenerating} className="text-primary font-medium hover:underline disabled:opacity-50">
+              {regenerating ? "Generando…" : "Generar otro código"}
+            </button>
+          </span>
+        )}
       </div>}>
       <div className="p-6 flex flex-col items-center gap-4">
         {base64 ? (
@@ -456,6 +489,8 @@ function WhatsAppCloudConnectButton({ workspaceId, onConnected }: { workspaceId:
     }
   }
 
+  const configured = Boolean(process.env.NEXT_PUBLIC_META_APP_ID && process.env.NEXT_PUBLIC_META_WHATSAPP_CONFIG_ID);
+
   function handleConnect() {
     if (!window.FB) return;
     setConnecting(true);
@@ -476,10 +511,18 @@ function WhatsAppCloudConnectButton({ workspaceId, onConnected }: { workspaceId:
     );
   }
 
+  if (!configured) {
+    return (
+      <p className="text-[11.5px] text-amber-600">
+        No disponible todavía: el administrador de la plataforma debe configurar la app de Meta (NEXT_PUBLIC_META_APP_ID y NEXT_PUBLIC_META_WHATSAPP_CONFIG_ID).
+      </p>
+    );
+  }
+
   return (
     <>
       <Script
-        src="https://connect.facebook.net/en_US/sdk.js"
+        src="https://connect.facebook.net/es_LA/sdk.js"
         strategy="afterInteractive"
         onLoad={() => {
           window.FB?.init({ appId: process.env.NEXT_PUBLIC_META_APP_ID, version: "v21.0" });

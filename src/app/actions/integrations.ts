@@ -159,19 +159,28 @@ async function connectWhatsAppEvolution__impl(workspaceId: string) {
   const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId } });
   if (!workspace) throw new UserError("Workspace no encontrado.");
 
-  const webhookBase = process.env.WEBHOOK_BASE_URL;
-  if (!webhookBase) throw new UserError("Configura WEBHOOK_BASE_URL en .env.local antes de conectar un canal.");
+  const webhookBase = process.env.WEBHOOK_BASE_URL || process.env.APP_URL;
+  if (!webhookBase) throw new UserError("WhatsApp todavía no está habilitado en este servidor (falta WEBHOOK_BASE_URL). Contacta al administrador de la plataforma.");
+  if (!process.env.EVOLUTION_API_URL || !process.env.EVOLUTION_API_KEY || !process.env.EVOLUTION_WEBHOOK_SECRET) {
+    throw new UserError("WhatsApp por QR todavía no está habilitado en este servidor (falta EVOLUTION_API_URL, EVOLUTION_API_KEY o EVOLUTION_WEBHOOK_SECRET). Contacta al administrador de la plataforma.");
+  }
   const webhookUrl = `${webhookBase}/api/webhooks/evolution`;
 
   const existing = await prisma.integration.findFirst({ where: { workspaceId, type: "WHATSAPP_EVOLUTION" } });
   const existingConfig = existing?.config as EvolutionConfig | undefined;
   const instanceName = existingConfig?.instanceName ?? `${workspace.slug}-${workspace.id.slice(-6)}`;
 
-  const qr = existingConfig?.instanceName
-    ? await connectInstance(instanceName).catch(() => createInstance(instanceName, webhookUrl))
-    : await createInstance(instanceName, webhookUrl);
-  // Reafirma el webhook (con su firma) también en instancias que ya existían.
-  if (existingConfig?.instanceName) await setInstanceWebhook(instanceName, webhookUrl);
+  let qr: { base64?: string; pairingCode?: string | null };
+  try {
+    qr = existingConfig?.instanceName
+      ? await connectInstance(instanceName).catch(() => createInstance(instanceName, webhookUrl))
+      : await createInstance(instanceName, webhookUrl);
+    // Reafirma el webhook (con su firma) también en instancias que ya existían.
+    if (existingConfig?.instanceName) await setInstanceWebhook(instanceName, webhookUrl);
+  } catch (e) {
+    console.error("[evolution] no se pudo crear/conectar la instancia:", e);
+    throw new UserError("No se pudo contactar el servidor de WhatsApp. Intenta de nuevo en unos minutos.");
+  }
 
   await prisma.integration.upsert({
     where: { workspaceId_type: { workspaceId, type: "WHATSAPP_EVOLUTION" } },

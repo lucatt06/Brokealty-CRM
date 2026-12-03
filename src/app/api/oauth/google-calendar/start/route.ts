@@ -7,6 +7,10 @@ import { GOOGLE_OAUTH_STATE_COOKIE } from "@/lib/integrations/google-calendar-co
 export async function GET(request: Request) {
   const ctx = await getActiveWorkspace();
   if (!ctx) return NextResponse.redirect(new URL("/login", request.url));
+  // Sin credenciales de Google se mostraría la página de error de Google: mejor avisar en Integraciones.
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    return NextResponse.redirect(new URL("/integraciones?google_calendar=not_configured", request.url));
+  }
 
   const state = crypto.randomBytes(16).toString("hex");
   const cookieStore = await cookies();
