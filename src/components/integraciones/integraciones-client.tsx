@@ -30,8 +30,8 @@ declare global {
 }
 
 const CHANNELS: { type: string; label: string; description: string; Icon: React.ElementType; color: string; implemented: boolean }[] = [
-  { type: "WHATSAPP_EVOLUTION", label: "Evolution", description: "Conecta tu número de WhatsApp escaneando un QR (no oficial).", Icon: MessageCircle, color: "#25D366", implemented: true },
-  { type: "WHATSAPP_CLOUD", label: "WhatsApp", description: "API oficial de Meta para WhatsApp Business, con coexistencia con la app.", Icon: MessageCircle, color: "#25D366", implemented: true },
+  { type: "WHATSAPP_EVOLUTION", label: "WhatsApp (código QR)", description: "Conecta tu número de WhatsApp escaneando un QR (no oficial).", Icon: MessageCircle, color: "#25D366", implemented: true },
+  { type: "WHATSAPP_CLOUD", label: "WhatsApp oficial (Meta)", description: "API oficial de Meta para WhatsApp Business, con coexistencia con la app.", Icon: MessageCircle, color: "#25D366", implemented: true },
   { type: "FACEBOOK", label: "Facebook Messenger", description: "Responde mensajes de tu página de Facebook.", Icon: MessageSquare, color: "#1877F2", implemented: false },
   { type: "INSTAGRAM", label: "Instagram Direct", description: "Responde DMs de tu cuenta de Instagram.", Icon: Camera, color: "#E1306C", implemented: false },
   { type: "TIKTOK", label: "TikTok", description: "Conecta tu cuenta de negocio de TikTok.", Icon: Music2, color: "#000000", implemented: false },

@@ -30,8 +30,8 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
   CANCELADA: { label: "Cancelada", className: "bg-red-100 text-red-600" },
 };
 const CHANNEL_META: Record<string, { label: string; Icon: React.ElementType; color: string }> = {
-  WHATSAPP: { label: "WhatsApp", Icon: MessageCircle, color: "#25D366" },
-  WHATSAPP_PERSONAL: { label: "Evolution", Icon: MessageCircle, color: "#25D366" },
+  WHATSAPP: { label: "WhatsApp oficial", Icon: MessageCircle, color: "#25D366" },
+  WHATSAPP_PERSONAL: { label: "WhatsApp", Icon: MessageCircle, color: "#25D366" },
   FACEBOOK: { label: "Facebook", Icon: MessageSquare, color: "#1877F2" },
   INSTAGRAM: { label: "Instagram", Icon: Camera, color: "#E1306C" },
   SMS: { label: "SMS", Icon: MessageSquare, color: "#f97316" },

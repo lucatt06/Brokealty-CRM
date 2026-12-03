@@ -1,24 +1,20 @@
 "use client";
 
+import { LeadProfilePanel } from "@/components/shared/lead-profile";
 import { EditableName } from "@/components/leads/editable-name";
 import { stageBadgeClass } from "@/lib/pipeline/default-stages";
-import { desiredSummary } from "@/lib/properties/labels";
 import type { ListingType, PropertyType } from "@prisma/client";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft, Mail, MessageCircle, Star, User, Tag as TagIcon,
-  ChevronDown, Calendar, Send, Bot, Trash2, Plus, X,
+  ArrowLeft, Mail, MessageCircle, Star,
+  Calendar, Send, Bot, Trash2,
   FileText, Smile, Paperclip, Zap, Loader2, ShieldAlert, CheckCircle2, XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
   CH, ChatHeader, DealsStrip, ActivityEvent, MessageStatusTick, msgTime,
@@ -27,16 +23,10 @@ import {
   type Stage, type Lead as BaseLead, type Conversation as BaseConversation,
 } from "@/components/conversaciones/conversaciones-client";
 import { sendMessage, setConversationAiHandled, markConversationRead, type Channel } from "@/app/actions/conversaciones";
-import { updateLeadAssignee, addTagToLead, removeTagFromLead } from "@/app/actions/leads";
 import { createOrUpdateDdc, approveDdc, rejectDdc } from "@/app/actions/due-diligence";
 import type { IdDocumentType } from "@prisma/client";
 import { unwrap } from "@/lib/action-result";
 
-const SOURCE_LABELS: Record<string, string> = {
-  WHATSAPP: "WhatsApp", FACEBOOK: "Facebook", INSTAGRAM: "Instagram",
-  TIKTOK: "TikTok", WEB: "Web", REFERIDO: "Referido",
-  MANUAL: "Manual", LLAMADA: "Llamada", EMAIL: "Email", WALK_IN: "Walk-in",
-};
 
 function scoreColor(s: number) {
   if (s >= 80) return "text-green-600";
@@ -84,7 +74,7 @@ function fmtMoney(v: number, cur: string) {
 }
 
 // ══════════════════════════════════════════════════════
-export function LeadDetailClient({ lead, users, stages, workspaceId, canManage }: LeadDetailClientProps) {
+export function LeadDetailClient({ lead, stages, workspaceId, canManage }: LeadDetailClientProps) {
   const router = useRouter();
   const [selectedConvId, setSelectedConvId] = useState<string | null>(lead.conversations[0]?.id ?? null);
   const [rightOpen, setRightOpen] = useState<Set<string>>(new Set(["activities"]));
@@ -127,7 +117,7 @@ export function LeadDetailClient({ lead, users, stages, workspaceId, canManage }
         {/* ── Columna 1: Detalles del contacto (enriquecido) ── */}
         <div className="w-[300px] shrink-0 border-r border-border bg-white overflow-y-auto">
           <ContactDetailsPanel
-            lead={lead} users={users} workspaceId={workspaceId}
+            lead={lead} workspaceId={workspaceId}
             conversation={selected}
           />
         </div>
@@ -284,7 +274,7 @@ function Composer({ conversation }: { conversation: ExtConversation }) {
 
   async function handleToggleAi() {
     setAiBusy(true);
-    await setConversationAiHandled(conversation.id, !conversation.isAiHandled);
+    await setConversationAiHandled(conversation.id, !conversation.isAiHandled).catch((e: unknown) => alert(e instanceof Error ? e.message : "No se pudo cambiar el modo del bot."));
     router.refresh();
     setAiBusy(false);
   }
@@ -356,15 +346,12 @@ function Composer({ conversation }: { conversation: ExtConversation }) {
 }
 
 // ── Columna 2: Detalles del contacto (enriquecido) ───────
-function ContactDetailsPanel({ lead, users, workspaceId, conversation }: {
-  lead: ExtLead; users: LeadUser[]; workspaceId: string;
+function ContactDetailsPanel({ lead, workspaceId, conversation }: {
+  lead: ExtLead; workspaceId: string;
   conversation: ExtConversation | null;
 }) {
   const router = useRouter();
   const [openSections, setOpenSections] = useState<Set<string>>(new Set(["contacto", "lead"]));
-  const [tagInput, setTagInput] = useState("");
-  const [tagPending, setTagPending] = useState(false);
-  const [assignBusy, setAssignBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   function toggleSection(key: string) {
@@ -379,35 +366,13 @@ function ContactDetailsPanel({ lead, users, workspaceId, conversation }: {
   const initials = `${lead.firstName[0]}${lead.lastName?.[0] ?? ""}`.toUpperCase();
   const totalOpenValue = lead.deals.filter((d) => d.status === "OPEN").reduce((s, d) => s + (d.value ?? 0), 0);
   const totalWonValue = lead.deals.filter((d) => d.status === "WON").reduce((s, d) => s + (d.value ?? 0), 0);
-  const hasBudget = lead.budgetMin != null || lead.budgetMax != null;
-  const hasDesired = !!desiredSummary(lead);
   const lastAiAction = lead.activities.filter((a) => a.type === "AI_ACTION").at(-1);
-
-  async function assignTo(userId: string | null) {
-    setAssignBusy(true);
-    await updateLeadAssignee(lead.id, userId);
-    router.refresh();
-    setAssignBusy(false);
-  }
-
-  async function submitTag() {
-    if (!tagInput.trim()) return;
-    setTagPending(true);
-    await addTagToLead(workspaceId, lead.id, tagInput.trim());
-    setTagInput("");
-    router.refresh();
-    setTagPending(false);
-  }
-
-  async function removeTag(tagId: string) {
-    await removeTagFromLead(lead.id, tagId);
-    router.refresh();
-  }
 
   async function handleDelete() {
     if (!confirm(`¿Eliminar a ${fullName}? Esta acción no se puede deshacer.`)) return;
     setDeleting(true);
-    await fetch(`/api/leads?id=${lead.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/leads?id=${lead.id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) { setDeleting(false); alert("No se pudo eliminar el lead."); return; }
     router.push("/leads");
   }
 
@@ -429,67 +394,7 @@ function ContactDetailsPanel({ lead, users, workspaceId, conversation }: {
         </div>
       </div>
 
-      {/* Responsable + Tags */}
-      <div className="px-4 py-3 border-b border-border space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-muted-foreground">Responsable</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button disabled={assignBusy} className="flex items-center gap-1 text-[11px] text-foreground border border-border rounded px-2 py-0.5 hover:bg-muted transition-colors disabled:opacity-50">
-                <User className="h-3 w-3" />{lead.assignedUser?.name ?? "Sin asignar"}
-                <ChevronDown className="h-3 w-3" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => assignTo(null)}>Sin asignar</DropdownMenuItem>
-              {users.map((u) => (
-                <DropdownMenuItem key={u.id} onClick={() => assignTo(u.id)} className={cn(lead.assignedUser?.id === u.id && "font-semibold text-primary")}>
-                  {u.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground shrink-0 mt-0.5">Etiquetas</span>
-          <div className="flex flex-wrap gap-1 justify-end">
-            {lead.tags.map((t) => (
-              <span key={t.id} className="inline-flex items-center gap-1 rounded-full text-[10px] font-medium px-2 py-0.5"
-                style={{ backgroundColor: t.color + "20", color: t.color }}>
-                {t.name}
-                <button onClick={() => removeTag(t.id)} className="hover:opacity-60"><X className="h-2.5 w-2.5" /></button>
-              </span>
-            ))}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button className="flex items-center gap-1 text-[11px] text-primary hover:underline">
-                  <TagIcon className="h-3 w-3" />Agregar
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-52 p-2" align="end">
-                <div className="flex gap-1.5">
-                  <input value={tagInput} onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") submitTag(); }}
-                    placeholder="Nombre de etiqueta…" autoFocus
-                    className="flex-1 text-xs border border-border rounded-md px-2 py-1.5 outline-none focus:ring-1 focus:ring-primary" />
-                  <Button size="sm" disabled={!tagInput.trim() || tagPending} onClick={submitTag} className="h-7 px-2 text-xs shrink-0">
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-        </div>
-      </div>
-
-      {/* Secciones */}
-      <CollapsibleSection title="Contacto" open={openSections.has("contacto")} onToggle={() => toggleSection("contacto")}>
-        <Field label="Teléfono" value={lead.phone} />
-        {lead.email && <Field label="Email" value={lead.email} />}
-        <Field label="Fuente" value={SOURCE_LABELS[lead.source] ?? lead.source} />
-        {lead.sourceDetail && <Field label="Detalle" value={lead.sourceDetail} />}
-        {conversation && <Field label="Canal" value={(CH[conversation.channel] ?? CH.INTERNO).label} />}
-      </CollapsibleSection>
+      <LeadProfilePanel leadId={lead.id} workspaceId={workspaceId} />
 
       <CollapsibleSection title="Lead" open={openSections.has("lead")} onToggle={() => toggleSection("lead")}>
         <Field label="Etapa" value={lead.stage ?? "Sin etapa"} />
@@ -500,19 +405,9 @@ function ContactDetailsPanel({ lead, users, workspaceId, conversation }: {
         )}
       </CollapsibleSection>
 
-      {(hasDesired || hasBudget || lead.interestedProperty) && (
+      {lead.interestedProperty && (
         <CollapsibleSection title="Interés" open={openSections.has("interes")} onToggle={() => toggleSection("interes")}>
-          {hasDesired && (
-            <Field label="Busca" value={desiredSummary(lead)} />
-          )}
-          {hasBudget && (
-            <Field label="Presupuesto" value={
-              `${lead.budgetMin != null ? fmtMoney(lead.budgetMin, lead.budgetCurrency) : "—"} – ${lead.budgetMax != null ? fmtMoney(lead.budgetMax, lead.budgetCurrency) : "—"}`
-            } />
-          )}
-          {lead.interestedProperty && (
-            <Field label="Propiedad de interés" value={`${lead.interestedProperty.title}`} />
-          )}
+          <Field label="Propiedad de interés" value={`${lead.interestedProperty.title}`} />
         </CollapsibleSection>
       )}
 
@@ -520,17 +415,6 @@ function ContactDetailsPanel({ lead, users, workspaceId, conversation }: {
         <Field label="Total" value={`${lead.deals.length} negocio${lead.deals.length !== 1 ? "s" : ""}`} />
         <Field label="En curso" value={fmtMoney(totalOpenValue, "DOP")} />
         <Field label="Ganado" value={fmtMoney(totalWonValue, "DOP")} />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="No molestar" open={openSections.has("dnd")} onToggle={() => toggleSection("dnd")}>
-        {["WhatsApp", "SMS", "Email", "Llamada"].map((ch) => (
-          <div key={ch} className="flex items-center justify-between">
-            <span className="text-[12px] text-foreground">{ch}</span>
-            <button className="h-5 w-9 rounded-full bg-muted border border-border relative transition-colors">
-              <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform" />
-            </button>
-          </div>
-        ))}
       </CollapsibleSection>
 
       <CollapsibleSection title="IA" open={openSections.has("ia")} onToggle={() => toggleSection("ia")}>
@@ -615,17 +499,26 @@ function DueDiligenceTab({ lead, workspaceId, canManage }: { lead: ExtLead; work
   async function handleCreate() {
     if (!fullLegalName.trim() || !idDocumentNumber.trim()) return;
     setBusy(true);
-    await createOrUpdateDdc(null, lead.id, workspaceId, { idDocumentType, idDocumentNumber, fullLegalName, isPep });
-    setBusy(false); setCreating(false); setFullLegalName(""); setIdDocumentNumber(""); setIsPep(false);
-    router.refresh();
+    try {
+      unwrap(await createOrUpdateDdc(null, lead.id, workspaceId, { idDocumentType, idDocumentNumber, fullLegalName, isPep }));
+      setCreating(false); setFullLegalName(""); setIdDocumentNumber(""); setIsPep(false);
+      router.refresh();
+    } catch (e) { alert(e instanceof Error ? e.message : "No se pudo crear la debida diligencia."); }
+    finally { setBusy(false); }
   }
   async function handleApprove(id: string) {
-    setBusy(true); unwrap(await approveDdc(id)); setBusy(false); router.refresh();
+    setBusy(true);
+    try { unwrap(await approveDdc(id)); router.refresh(); }
+    catch (e) { alert(e instanceof Error ? e.message : "No se pudo aprobar."); }
+    finally { setBusy(false); }
   }
   async function handleReject(id: string) {
     const reason = prompt("Motivo del rechazo:");
     if (!reason) return;
-    setBusy(true); unwrap(await rejectDdc(id, reason)); setBusy(false); router.refresh();
+    setBusy(true);
+    try { unwrap(await rejectDdc(id, reason)); router.refresh(); }
+    catch (e) { alert(e instanceof Error ? e.message : "No se pudo rechazar."); }
+    finally { setBusy(false); }
   }
 
   return (

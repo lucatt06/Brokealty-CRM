@@ -40,20 +40,23 @@ export function CreateLeadDialog({ open, onOpenChange, users, onCreated }: Creat
     budgetMin: "", budgetMax: "", budgetCurrency: "USD", notes: "",
   });
 
+  const [error, setError] = useState("");
+
   function set(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
+    setLoading(true); setError("");
     const res = await fetch("/api/leads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...form, assignedTo: form.assignedTo || null }),
-    });
-    const lead = await res.json();
+    }).catch(() => null);
+    const lead = await res?.json().catch(() => null);
     setLoading(false);
+    if (!res?.ok || !lead?.id) { setError(lead?.error ?? "No se pudo crear el lead."); return; }
     setForm({ firstName: "", lastName: "", phone: "", email: "", source: "MANUAL", assignedTo: "", desiredPropertyType: "", desiredListingType: "", desiredCity: "", desiredSector: "", desiredBedrooms: "", budgetMin: "", budgetMax: "", budgetCurrency: "USD", notes: "" });
     onCreated(lead);
   }
@@ -164,6 +167,7 @@ export function CreateLeadDialog({ open, onOpenChange, users, onCreated }: Creat
             </div>
           </div>
 
+          {error && <p className="text-xs text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" size="sm" disabled={loading}>

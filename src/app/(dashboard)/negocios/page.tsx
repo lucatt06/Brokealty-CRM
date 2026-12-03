@@ -14,6 +14,7 @@ export default async function NegociosPage() {
       include: {
         stages: { orderBy: { order: "asc" } },
         deals: {
+          where: { lead: { isActive: true } },
           include: {
             lead: {
               select: {
@@ -34,7 +35,7 @@ export default async function NegociosPage() {
       },
     }),
     prisma.lead.findMany({
-      where: { workspaceId },
+      where: { workspaceId, isActive: true },
       select: { id: true, firstName: true, lastName: true, phone: true },
       orderBy: { createdAt: "desc" },
       take: 200,

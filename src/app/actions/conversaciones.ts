@@ -9,6 +9,7 @@ import { getWorkspaceWhatsAppCloudConfig } from "@/lib/integrations/whatsapp-clo
 import { cancelScheduledTask } from "@/lib/jobs/scheduled-tasks";
 import { getWorkspaceResendConfig } from "@/lib/integrations/resend-config";
 import { sendEmail } from "@/lib/resend/client";
+import { isLeadDnd } from "@/lib/leads/dnd";
 
 export type Channel = "WHATSAPP" | "WHATSAPP_PERSONAL" | "FACEBOOK" | "INSTAGRAM" | "SMS" | "EMAIL" | "LLAMADA" | "INTERNO";
 
@@ -33,6 +34,9 @@ export async function sendMessage(conversationId: string, _channel: Channel, con
     },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
+  if (await isLeadDnd(conversation.leadId, conversation.channel)) {
+    return { ok: false, error: "No se envió: este contacto tiene \"No molestar\" activo para este canal." };
+  }
   // El canal real es el de la conversación (lo que diga el cliente no cambia por dónde sale el mensaje).
   const channel = conversation.channel as Channel;
 
@@ -164,6 +168,9 @@ async function sendMediaToConversation(conversationId: string, media: {
     select: { workspaceId: true, leadId: true, channel: true, externalId: true },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
+  if (await isLeadDnd(conversation.leadId, conversation.channel)) {
+    return { ok: false, error: "No se envió: este contacto tiene \"No molestar\" activo para este canal." };
+  }
 
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({

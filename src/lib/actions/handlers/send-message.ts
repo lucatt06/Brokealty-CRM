@@ -3,6 +3,7 @@ import type { ActionDefinition } from "../types";
 import { sendOutboundWhatsApp } from "@/lib/messaging/send-outbound";
 import { getWorkspaceResendConfig } from "@/lib/integrations/resend-config";
 import { sendEmail } from "@/lib/resend/client";
+import { isLeadDnd } from "@/lib/leads/dnd";
 
 export const sendMessageAction: ActionDefinition = {
   key: "send_message",
@@ -29,6 +30,7 @@ export const sendMessageAction: ActionDefinition = {
       include: { lead: { select: { email: true } }, workspace: { select: { name: true } } },
     });
     if (!conversation) return "Conversación no encontrada.";
+    if (await isLeadDnd(conversation.leadId, conversation.channel)) return "No enviado: el contacto tiene \"No molestar\" activo para este canal.";
 
     await prisma.message.create({
       data: { conversationId: conversation.id, direction: "OUTBOUND", channel: conversation.channel, content, isRead: true },

@@ -12,6 +12,7 @@ import { transcribeAudioUrl } from "@/lib/openai/transcribe";
 import { applyMessageStatusUpdate, type ResolvedMessageStatus } from "@/lib/messaging/status";
 import { hasPlaceholderName, splitDisplayName } from "@/lib/leads/contact-name";
 import { applyInboundReaction, applyInboundRevoke, evolutionLocation, pollInbound, type RichInbound } from "@/lib/messaging/rich-inbound";
+import { isLeadDnd } from "@/lib/leads/dnd";
 
 type EvolutionMediaPayload = { mimetype?: string; caption?: string; fileName?: string };
 
@@ -397,7 +398,7 @@ export async function POST(req: NextRequest) {
 
   // Un mensaje mandado a mano desde el teléfono no debe disparar al bot — solo respondemos
   // a mensajes que realmente vinieron del contacto.
-  if (!isFromMe && conversation.isAiHandled) {
+  if (!isFromMe && conversation.isAiHandled && !(await isLeadDnd(lead.id, conversation.channel))) {
     const agent = await prisma.aIAgent.findFirst({
       where: { workspaceId, isPrimary: true, status: "AUTO_PILOT" },
     });

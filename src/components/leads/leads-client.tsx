@@ -129,8 +129,16 @@ export function LeadsClient({ leads: initialLeads, users, workspaceId }: LeadsCl
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/leads?id=${id}`, { method: "DELETE" });
+    const lead = leads.find((l) => l.id === id);
+    if (!window.confirm(`¿Eliminar a ${lead ? `${lead.firstName} ${lead.lastName ?? ""}`.trim() : "este lead"}? Sus negocios dejarán de aparecer en el tablero.`)) return;
+    const res = await fetch(`/api/leads?id=${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null) as { error?: string } | null;
+      alert(body?.error ?? "No se pudo eliminar el lead.");
+      return;
+    }
     setLeads((prev) => prev.filter((l) => l.id !== id));
+    startTransition(() => router.refresh());
   }
 
   function handleCreated(lead: Lead) {

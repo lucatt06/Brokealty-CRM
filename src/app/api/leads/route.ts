@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { phoneVariants } from "@/lib/leads/phone";
 import { ENTRY_STAGE_NAME } from "@/lib/pipeline/default-stages";
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
@@ -19,6 +20,17 @@ export async function POST(req: NextRequest) {
   if (body.assignedTo) {
     const isMember = await prisma.workspaceUser.count({ where: { userId: body.assignedTo, workspaceId: WORKSPACE_ID, isActive: true } });
     if (!isMember) return NextResponse.json({ error: "Ese usuario no pertenece al equipo." }, { status: 400 });
+  }
+
+  const digits = String(body.phone).replace(/\D/g, "");
+  if (digits.length < 7) return NextResponse.json({ error: "El teléfono no es válido." }, { status: 400 });
+  const variants = phoneVariants(String(body.phone));
+  const dup = await prisma.lead.findFirst({
+    where: { workspaceId: WORKSPACE_ID, isActive: true, phone: { in: variants } },
+    select: { firstName: true, lastName: true },
+  });
+  if (dup) {
+    return NextResponse.json({ error: `Ya existe un lead con ese teléfono: ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.` }, { status: 409 });
   }
 
   const entryStage = await getDefaultPipelineEntryStage(WORKSPACE_ID);

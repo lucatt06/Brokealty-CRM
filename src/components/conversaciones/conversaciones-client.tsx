@@ -1,6 +1,7 @@
 "use client";
 
 import { LeadDocuments } from "@/components/shared/lead-documents";
+import { LeadProfilePanel } from "@/components/shared/lead-profile";
 
 import { EditableName } from "@/components/leads/editable-name";
 import { BroPanel } from "@/components/bro/bro-panel";
@@ -17,7 +18,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Send, Bot, MessageCircle, MessageSquare,
   Sparkles, Phone, Mail, Camera, Lock, Star, CheckCheck, Check, AlertCircle,
-  User, Trash2, Tag,
+  User, Trash2,
   ChevronDown, ChevronUp, ArrowUpDown, SlidersHorizontal,
   ExternalLink, CheckSquare, Square, Calendar,
   X, Car, Plus,
@@ -102,8 +103,8 @@ export type Conversation = {
 
 // ── Channel metadata ────────────────────────────────────
 export const CH: Record<string, { label: string; Icon: React.ElementType; color: string }> = {
-  WHATSAPP:          { label: "WhatsApp",  Icon: MessageCircle, color: "#25D366" },
-  WHATSAPP_PERSONAL: { label: "Evolution", Icon: MessageCircle, color: "#25D366" },
+  WHATSAPP:          { label: "WhatsApp oficial", Icon: MessageCircle, color: "#25D366" },
+  WHATSAPP_PERSONAL: { label: "WhatsApp", Icon: MessageCircle, color: "#25D366" },
   FACEBOOK:          { label: "Facebook",  Icon: MessageSquare, color: "#1877F2" },
   INSTAGRAM:         { label: "Instagram", Icon: Camera,        color: "#E1306C" },
   SMS:               { label: "SMS",       Icon: MessageSquare, color: "#f97316" },
@@ -2218,24 +2219,10 @@ export function ActivitiesTab({ activities }: { activities: Activity[] }) {
 }
 
 // ── ContactDetails ──────────────────────────────────────
-export function ContactDetails({ lead, conversation, showHeader = true }: { lead: Lead; conversation: Conversation; showHeader?: boolean }) {
-  const [activeTab, setActiveTab] = useState<"fields" | "dnd" | "actions">("fields");
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set(["contacto", "lead"]));
-
-  function toggleSection(key: string) {
-    setOpenSections((prev) => {
-      const s = new Set(prev);
-      if (s.has(key)) s.delete(key); else s.add(key);
-      return s;
-    });
-  }
-
+export function ContactDetails({ lead, showHeader = true }: { lead: Lead; conversation: Conversation; showHeader?: boolean }) {
   const initials = `${lead.firstName[0]}${lead.lastName?.[0] ?? ""}`.toUpperCase();
-  const meta = CH[conversation.channel] ?? CH.INTERNO;
-
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Header */}
       <div className="px-4 py-3 border-b border-border">
         {showHeader && (
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">
@@ -2254,103 +2241,12 @@ export function ContactDetails({ lead, conversation, showHeader = true }: { lead
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
-            <p className="text-[11px] text-muted-foreground">{lead.phone}</p>
+            <p className="text-[11px] text-muted-foreground">{lead.phone} · {lead.stage ?? "Sin etapa"} · Score {lead.score}</p>
           </div>
         </div>
       </div>
-
-      {/* Owner + Tags */}
-      <div className="px-4 py-3 border-b border-border space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-muted-foreground">Responsable</span>
-          <button className="flex items-center gap-1 text-[11px] text-foreground border border-border rounded px-2 py-0.5 hover:bg-muted transition-colors">
-            <User className="h-3 w-3" />Lucas
-            <ChevronDown className="h-3 w-3" />
-          </button>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-muted-foreground">Etiquetas</span>
-          <button className="flex items-center gap-1 text-[11px] text-primary hover:underline">
-            <Tag className="h-3 w-3" />Agregar
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-border text-[11px] font-medium px-1">
-        {(["fields", "dnd", "actions"] as const).map((t) => (
-          <button key={t} onClick={() => setActiveTab(t)}
-            className={cn(
-              "flex-1 py-2 transition-colors",
-              activeTab === t
-                ? "border-b-2 border-primary text-primary font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            )}>
-            {t === "fields" ? "Campos" : t === "dnd" ? "DND" : "Acciones"}
-          </button>
-        ))}
-      </div>
-
-      {/* Fields content */}
       <div className="flex-1 overflow-y-auto">
-        {activeTab === "fields" && (
-          <>
-            <CollapsibleSection
-              title="Contacto"
-              open={openSections.has("contacto")}
-              onToggle={() => toggleSection("contacto")}
-            >
-              <Field label="Teléfono" value={lead.phone} />
-              <Field label="Fuente" value={lead.source} />
-              <Field label="Canal" value={meta.label} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Lead"
-              open={openSections.has("lead")}
-              onToggle={() => toggleSection("lead")}
-            >
-              <Field label="Etapa" value={lead.stage ?? "Sin etapa"} />
-              <Field label="Score" value={`${lead.score} / 100`} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="IA"
-              open={openSections.has("ia")}
-              onToggle={() => toggleSection("ia")}
-            >
-              <Field label="Agente IA" value="Sin asignar" />
-              <Field label="Última acción" value="—" />
-            </CollapsibleSection>
-          </>
-        )}
-
-        {activeTab === "dnd" && (
-          <div className="p-4 space-y-3">
-            {["WhatsApp", "SMS", "Email", "Llamada"].map((ch) => (
-              <div key={ch} className="flex items-center justify-between">
-                <span className="text-[12px] text-foreground">{ch}</span>
-                <button className="h-5 w-9 rounded-full bg-muted border border-border relative transition-colors">
-                  <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === "actions" && (
-          <div className="p-4 space-y-2">
-            <Button variant="outline" size="sm" className="w-full h-8 text-xs gap-1.5 justify-start">
-              <Phone className="h-3.5 w-3.5" />Llamar
-            </Button>
-            <Button variant="outline" size="sm" className="w-full h-8 text-xs gap-1.5 justify-start">
-              <Mail className="h-3.5 w-3.5" />Enviar email
-            </Button>
-            <Button variant="outline" size="sm" className="w-full h-8 text-xs gap-1.5 justify-start">
-              <ExternalLink className="h-3.5 w-3.5" />Ver perfil completo
-            </Button>
-          </div>
-        )}
+        <LeadProfilePanel leadId={lead.id} workspaceId={lead.workspaceId} />
       </div>
     </div>
   );

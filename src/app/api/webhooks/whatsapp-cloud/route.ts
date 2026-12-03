@@ -13,6 +13,7 @@ import { fireAutomationTrigger } from "@/lib/jobs/run-automations";
 import { getDefaultPipelineEntryStage } from "@/lib/leads/default-deal";
 import { uploadMediaBuffer } from "@/lib/storage/upload-media-buffer";
 import { transcribeAudioUrl } from "@/lib/openai/transcribe";
+import { isLeadDnd } from "@/lib/leads/dnd";
 
 type CloudMediaPayload = { id: string; mime_type?: string; caption?: string; filename?: string };
 
@@ -221,7 +222,7 @@ async function handleInboundMessage(workspaceId: string, message: CloudMessage, 
 
   await cancelScheduledTask(`followup:${conversation.id}`);
 
-  if (!conversation.isAiHandled) {
+  if (!conversation.isAiHandled || (await isLeadDnd(lead.id, conversation.channel))) {
     await fireAutomationTrigger(workspaceId, "MESSAGE_RECEIVED", { leadId: lead.id, conversationId: conversation.id });
     return;
   }

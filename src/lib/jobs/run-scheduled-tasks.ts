@@ -6,6 +6,7 @@ import { sendOutboundWhatsApp } from "@/lib/messaging/send-outbound";
 import { executeAutomationActions } from "./run-automations";
 import type { ActionContext } from "@/lib/actions/types";
 import { sendMessageAction } from "@/lib/actions/handlers/send-message";
+import { isLeadDnd } from "@/lib/leads/dnd";
 
 const MAX_ATTEMPTS = 3;
 const BATCH_SIZE = 50;
@@ -29,6 +30,7 @@ export const SCHEDULED_TASK_HANDLERS: Partial<Record<ScheduledTaskType, Schedule
 
     const conversation = await prisma.conversation.findUnique({ where: { id: payload.conversationId } });
     if (!conversation || (conversation.channel !== "WHATSAPP_PERSONAL" && conversation.channel !== "WHATSAPP") || !conversation.externalId) return;
+    if (await isLeadDnd(conversation.leadId, conversation.channel)) return;
 
     const { externalId } = await sendOutboundWhatsApp({
       workspaceId: conversation.workspaceId,
@@ -82,6 +84,7 @@ export const SCHEDULED_TASK_HANDLERS: Partial<Record<ScheduledTaskType, Schedule
       const result = await runAgentFollowup(agent.id, conversation.id);
       if (!result.reply) return;
       if ((conversation.channel !== "WHATSAPP_PERSONAL" && conversation.channel !== "WHATSAPP") || !conversation.externalId) return;
+      if (await isLeadDnd(conversation.leadId, conversation.channel)) return;
 
       const { externalId } = await sendOutboundWhatsApp({
         workspaceId: agent.workspaceId,

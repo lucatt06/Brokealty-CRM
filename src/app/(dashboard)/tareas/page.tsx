@@ -18,7 +18,7 @@ export default async function TareasPage() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.lead.findMany({
-      where: { workspaceId },
+      where: { workspaceId, isActive: true },
       select: { id: true, firstName: true, lastName: true, phone: true },
       orderBy: { createdAt: "desc" },
       take: 200,
