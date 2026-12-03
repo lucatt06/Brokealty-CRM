@@ -39,24 +39,29 @@ export function PaginaWebTab({ workspaceId, config, slug }: { workspaceId: strin
   async function handleSave() {
     setSaving(true);
     setSaved(false);
-    unwrap(await updateWebsiteConfig(workspaceId, {
-      logoUrl: logoUrl.trim() || null,
-      primaryColor: primaryColor.trim() || null,
-      heroImageUrl: heroImageUrl.trim() || null,
-      tagline: tagline.trim() || null,
-      aboutText: aboutText.trim() || null,
-      whatsappNumber: whatsappNumber.trim() || null,
-      addressText: addressText.trim() || null,
-      businessHoursText: businessHoursText.trim() || null,
-      showPrices,
-      isPublished,
-      metaTitle: metaTitle.trim() || null,
-      metaDescription: metaDescription.trim() || null,
-    }));
-    setSaving(false);
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 2000);
+    try {
+      unwrap(await updateWebsiteConfig(workspaceId, {
+        logoUrl: logoUrl.trim() || null,
+        primaryColor: primaryColor.trim() || null,
+        heroImageUrl: heroImageUrl.trim() || null,
+        tagline: tagline.trim() || null,
+        aboutText: aboutText.trim() || null,
+        whatsappNumber: whatsappNumber.trim() || null,
+        addressText: addressText.trim() || null,
+        businessHoursText: businessHoursText.trim() || null,
+        showPrices,
+        isPublished,
+        metaTitle: metaTitle.trim() || null,
+        metaDescription: metaDescription.trim() || null,
+      }));
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar la configuración.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -122,6 +127,9 @@ export function PaginaWebTab({ workspaceId, config, slug }: { workspaceId: strin
             <div>
               <FieldLabel>WhatsApp de contacto</FieldLabel>
               <input value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+1 809 555 5555" className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
+              {isPublished && !whatsappNumber.trim() && (
+                <p className="text-[11.5px] text-amber-600 mt-1">Sin número, las fichas públicas no mostrarán el botón “Preguntar por WhatsApp” (salvo que el workspace tenga uno en Configuración).</p>
+              )}
             </div>
             <div>
               <FieldLabel>Dirección</FieldLabel>
