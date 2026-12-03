@@ -29,6 +29,18 @@ export function parseInTimezone(value: string, tz: string = DEFAULT_TIMEZONE): D
   return new Date(naiveUtc.getTime() - offsetMinutes(first, tz) * 60000);
 }
 
+/**
+ * Inicio y fin (exclusivo) del día de hoy en la zona `tz`. El servidor corre en UTC: sin esto,
+ * después de las 8 pm en RD "hoy" ya sería mañana.
+ */
+export function dayBoundsIn(tz: string = DEFAULT_TIMEZONE, at: Date = new Date()): { start: Date; end: Date } {
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const start = parseInTimezone(`${ymd}T00:00`, tz);
+  const next = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10) + 1));
+  const end = parseInTimezone(`${next.toISOString().slice(0, 10)}T00:00`, tz);
+  return { start, end };
+}
+
 export async function workspaceTimezone(workspaceId: string): Promise<string> {
   const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { timezone: true } });
   return ws?.timezone || DEFAULT_TIMEZONE;

@@ -4,10 +4,10 @@ import { UnreadBadgeProvider } from "@/components/layout/unread-badge-context";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace, listAllWorkspacesForSwitcher } from "@/lib/auth/active-workspace";
 import { ErrorToaster } from "@/components/layout/error-toaster";
+import { dayBoundsIn, workspaceTimezone } from "@/lib/dates";
 
 async function getSidebarBadges(workspaceId: string) {
-  const todayEnd = new Date();
-  todayEnd.setHours(23, 59, 59, 999);
+  const { end: todayEnd } = dayBoundsIn(await workspaceTimezone(workspaceId));
 
   const [unreadConversations, pendingTasks] = await Promise.all([
     // Conversaciones con al menos un mensaje INBOUND no leído
@@ -24,7 +24,7 @@ async function getSidebarBadges(workspaceId: string) {
       where: {
         workspaceId,
         status: { notIn: ["COMPLETADA", "CANCELADA"] },
-        dueAt: { not: null, lte: todayEnd },
+        dueAt: { not: null, lt: todayEnd },
       },
     }),
   ]);

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Building2, CalendarDays, DollarSign, Users } from "lucide-react";
+import { Building2, CalendarDays, DollarSign, Trophy, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
 import { Topbar } from "@/components/layout/topbar";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 import { APPOINTMENT_TYPE_LABELS } from "@/lib/properties/labels";
+import { dayBoundsIn, workspaceTimezone } from "@/lib/dates";
 
 const DAY_MS = 86_400_000;
 
@@ -30,8 +31,8 @@ export default async function DashboardPage() {
 
   const now = new Date();
   const since = new Date(now.getTime() - 30 * DAY_MS);
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfDay = new Date(startOfDay.getTime() + DAY_MS);
+  const tz = await workspaceTimezone(workspaceId);
+  const { start: startOfDay, end: endOfDay } = dayBoundsIn(tz, now);
 
   const leadScope = { workspaceId, ...(own ? { assignedTo: own } : {}) };
   const dealScope = { workspaceId, ...(own ? { assignedToId: own } : {}) };
@@ -91,10 +92,11 @@ export default async function DashboardPage() {
   const maxStage = Math.max(1, ...stages.map((s) => s._count.deals));
 
   const metrics = [
-    { label: "Leads activos", value: String(activeLeads), sub: `${newLeads} nuevos en 30 días`, icon: Users, tone: "text-blue-600 bg-blue-50" },
-    { label: "Propiedades disponibles", value: String(availableProps), sub: `${reservedProps} reservadas`, icon: Building2, tone: "text-emerald-600 bg-emerald-50" },
-    { label: "En negociación", value: moneyByCurrency(openDeals as unknown as MoneyRow[]), sub: `${openCount} negocios abiertos`, icon: DollarSign, tone: "text-violet-600 bg-violet-50" },
-    { label: "Citas hoy", value: String(todayAppts), sub: `${wonCount} cierres en 30 días`, icon: CalendarDays, tone: "text-amber-600 bg-amber-50" },
+    { label: "Leads activos", value: String(activeLeads), sub: `${newLeads} nuevos en 30 días`, icon: Users, tone: "text-blue-600 bg-blue-50", href: "/leads" },
+    { label: "Propiedades disponibles", value: String(availableProps), sub: `${reservedProps} reservadas`, icon: Building2, tone: "text-emerald-600 bg-emerald-50", href: "/inventario" },
+    { label: "En negociación", value: moneyByCurrency(openDeals as unknown as MoneyRow[]), sub: `${openCount} negocios abiertos`, icon: DollarSign, tone: "text-violet-600 bg-violet-50", href: "/negocios" },
+    { label: "Cerrado en 30 días", value: moneyByCurrency(wonDeals as unknown as MoneyRow[]), sub: `${wonCount} ${wonCount === 1 ? "cierre" : "cierres"}`, icon: Trophy, tone: "text-green-600 bg-green-50", href: "/negocios" },
+    { label: "Citas hoy", value: String(todayAppts), sub: `${upcoming.length} próximas`, icon: CalendarDays, tone: "text-amber-600 bg-amber-50", href: "/calendarios" },
   ];
 
   return (
@@ -104,20 +106,22 @@ export default async function DashboardPage() {
       </Topbar>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
           {metrics.map((m) => {
             const Icon = m.icon;
             return (
-              <Card key={m.label} className="border-border shadow-none">
+              <Link key={m.label} href={m.href} data-metric={m.label}>
+              <Card className="border-border shadow-none hover:border-primary/40 transition-colors h-full">
                 <CardContent className="p-4 flex items-start justify-between">
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground mb-1">{m.label}</p>
-                    <p className="text-2xl font-bold text-foreground truncate">{m.value}</p>
+                    <p className="text-xl font-bold text-foreground truncate" title={m.value}>{m.value}</p>
                     <p className="text-[11px] text-muted-foreground mt-1">{m.sub}</p>
                   </div>
                   <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${m.tone}`}><Icon className="h-4 w-4" /></div>
                 </CardContent>
               </Card>
+              </Link>
             );
           })}
         </div>
@@ -129,13 +133,13 @@ export default async function DashboardPage() {
               {stages.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Aún no hay etapas configuradas.</p>
               ) : stages.map((s) => (
-                <div key={s.id} className="flex items-center gap-3">
+                <Link key={s.id} href="/negocios" className="flex items-center gap-3 rounded-md -mx-1 px-1 hover:bg-muted/50">
                   <span className="w-36 text-xs text-muted-foreground truncate">{s.name}</span>
                   <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${(s._count.deals / maxStage) * 100}%`, backgroundColor: s.color }} />
                   </div>
                   <span className="w-6 text-right text-xs font-semibold text-foreground">{s._count.deals}</span>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
@@ -146,7 +150,7 @@ export default async function DashboardPage() {
               {upcoming.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No hay citas programadas.</p>
               ) : upcoming.map((a) => (
-                <div key={a.id} className="flex items-start justify-between gap-2">
+                <Link key={a.id} href="/calendarios" className="flex items-start justify-between gap-2 rounded-md -mx-1 px-1 py-0.5 hover:bg-muted/50">
                   <div className="min-w-0">
                     <p className="text-[13px] font-medium text-foreground truncate">{a.title}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
@@ -154,9 +158,9 @@ export default async function DashboardPage() {
                     </p>
                   </div>
                   <span className="text-[11px] text-muted-foreground shrink-0">
-                    {a.startAt.toLocaleString("es-DO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Santo_Domingo" })}
+                    {a.startAt.toLocaleString("es-DO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: tz })}
                   </span>
-                </div>
+                </Link>
               ))}
             </CardContent>
           </Card>
