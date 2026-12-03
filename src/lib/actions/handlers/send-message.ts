@@ -1,9 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import type { ActionDefinition } from "../types";
-import { sendOutboundWhatsApp } from "@/lib/messaging/send-outbound";
-import { getWorkspaceResendConfig } from "@/lib/integrations/resend-config";
-import { sendEmail } from "@/lib/resend/client";
-import { isLeadDnd } from "@/lib/leads/dnd";
+import { deliverOnConversation, ensureLeadConversation, type LeadChannel } from "@/lib/messaging/deliver";
+
+/** Reemplaza variables simples del contacto en el texto ({{nombre}}, {{apellido}}). */
+export async function personalizeForLead(text: string, leadId: string | null) {
+  if (!leadId || !/\{\{\s*(nombre|apellido|first_name|last_name)\s*\}\}/i.test(text)) return text;
+  const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { firstName: true, lastName: true } });
+  return text
+    .replace(/\{\{\s*(nombre|first_name)\s*\}\}/gi, lead?.firstName ?? "")
+    .replace(/\{\{\s*(apellido|last_name)\s*\}\}/gi, lead?.lastName ?? "");
+}
 
 export const sendMessageAction: ActionDefinition = {
   key: "send_message",
@@ -20,64 +26,29 @@ export const sendMessageAction: ActionDefinition = {
     },
   },
   execute: async (rawInput, ctx) => {
-    if (!ctx.conversationId) return "No hay conversación asociada; no se pudo enviar el mensaje.";
-    const input = rawInput as { content?: string };
-    const content = String(input.content ?? "").trim();
-    if (!content) return "El contenido del mensaje está vacío.";
+    const input = rawInput as { content?: string; channel?: string };
+    const raw = String(input.content ?? "").trim();
+    if (!raw) return "El contenido del mensaje está vacío.";
 
-    const conversation = await prisma.conversation.findUnique({
-      where: { id: ctx.conversationId },
-      include: { lead: { select: { email: true } }, workspace: { select: { name: true } } },
-    });
-    if (!conversation) return "Conversación no encontrada.";
-    if (await isLeadDnd(conversation.leadId, conversation.channel)) return "No enviado: el contacto tiene \"No molestar\" activo para este canal.";
-
-    await prisma.message.create({
-      data: { conversationId: conversation.id, direction: "OUTBOUND", channel: conversation.channel, content, isRead: true },
-    });
-
-    // Igual que sleepOnManualMessage (Fase C) pero para mensajes que manda una
-    // automatización ("mensaje de workflow"): mismo mecanismo, isAiHandled = false.
-    const shouldSleep = conversation.isAiHandled
-      ? Boolean(
-          (
-            await prisma.aIAgent.findFirst({
-              where: { workspaceId: ctx.workspaceId, isPrimary: true },
-              select: { sleepOnWorkflowMessage: true },
-            })
-          )?.sleepOnWorkflowMessage
-        )
-      : false;
-
-    await prisma.conversation.update({
-      where: { id: conversation.id },
-      data: { lastMessageAt: new Date(), ...(shouldSleep ? { isAiHandled: false } : {}) },
-    });
-
-    if ((conversation.channel === "WHATSAPP_PERSONAL" || conversation.channel === "WHATSAPP") && conversation.externalId) {
-      await sendOutboundWhatsApp({
-        workspaceId: ctx.workspaceId,
-        channel: conversation.channel,
-        externalId: conversation.externalId,
-        text: content,
-      });
+    // Sin conversación (p. ej. un lead recién creado desde un formulario) se crea en el canal pedido.
+    let conversationId = ctx.conversationId;
+    if (!conversationId) {
+      if (!ctx.leadId) return "No hay contacto asociado; no se pudo enviar el mensaje.";
+      const channel: LeadChannel = input.channel === "EMAIL" ? "email" : "whatsapp";
+      const conv = await ensureLeadConversation(ctx.workspaceId, ctx.leadId, channel);
+      if ("error" in conv) return `No enviado: ${conv.error}`;
+      conversationId = conv.conversationId;
     }
 
-    if (conversation.channel === "EMAIL" && conversation.lead?.email) {
-      const resendConfig = await getWorkspaceResendConfig(ctx.workspaceId);
-      if (resendConfig) {
-        await sendEmail({
-          apiKey: resendConfig.apiKey,
-          from: resendConfig.fromEmail,
-          to: conversation.lead.email,
-          subject: `Mensaje de ${conversation.workspace?.name ?? "tu inmobiliaria"}`,
-          html: content.replace(/\n/g, "<br>"),
-        }).catch((err) => {
-          console.error("Fallo enviando email por Resend (automatización):", err);
-        });
-      }
-    }
-
-    return "Mensaje enviado.";
+    const content = await personalizeForLead(raw, ctx.leadId);
+    // Mismo mecanismo que sleepOnManualMessage pero para mensajes de automatización ("mensaje de workflow").
+    const r = await deliverOnConversation({
+      workspaceId: ctx.workspaceId,
+      conversationId,
+      text: content,
+      sleepOn: "workflow",
+      activityPrefix: ctx.automationId ? "Automatización" : undefined,
+    });
+    return r.ok ? "Mensaje enviado." : `No enviado: ${r.error}`;
   },
 };

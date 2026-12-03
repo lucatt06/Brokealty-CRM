@@ -8,11 +8,22 @@ import { CampanasClient } from "@/components/campanas/campanas-client";
 export default async function CampanasPage() {
   const ctx = await getActiveWorkspace();
   if (!ctx) redirect("/login");
+  const workspaceId = ctx.workspace.id;
 
-  const [campaigns, leadCount] = await Promise.all([
-    listCampaigns(ctx.workspace.id).then(unwrap),
-    prisma.lead.count({ where: { workspaceId: ctx.workspace.id } }),
+  const [campaigns, leadCount, tags, stages] = await Promise.all([
+    listCampaigns(workspaceId).then(unwrap),
+    prisma.lead.count({ where: { workspaceId, isActive: true } }),
+    prisma.tag.findMany({ where: { workspaceId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.pipelineStage.findMany({ where: { pipeline: { workspaceId } }, select: { name: true }, orderBy: { order: "asc" } }),
   ]);
 
-  return <CampanasClient workspaceId={ctx.workspace.id} campaigns={campaigns} leadCount={leadCount} />;
+  return (
+    <CampanasClient
+      workspaceId={workspaceId}
+      campaigns={campaigns}
+      leadCount={leadCount}
+      tags={tags}
+      stageNames={Array.from(new Set(stages.map((s) => s.name)))}
+    />
+  );
 }

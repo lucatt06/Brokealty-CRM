@@ -334,6 +334,7 @@ model Lead {
   assignedUser       User?                  @relation("AssignedLeads", fields: [assignedTo], references: [id])
   interestedProperty Property?              @relation("InterestedProperty", fields: [interestedPropertyId], references: [id])
   pipeline           Pipeline?              @relation(fields: [pipelineId], references: [id])
+  campaignRecipients CampaignRecipient[]
   conversations      Conversation[]
   deals              Deal[]
   tasks              Task[]
@@ -725,17 +726,38 @@ model Campaign {
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
+  // A quién se envía: { tagIds?: string[], stageNames?: string[] } (vacío = todos los leads activos)
+  audience Json?
+
   // Métricas
   totalSent Int @default(0)
   delivered Int @default(0)
+  failed    Int @default(0)
   opened    Int @default(0)
   clicked   Int @default(0)
   replied   Int @default(0)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  recipients CampaignRecipient[]
 
   @@index([workspaceId, status])
   @@map("campaigns")
+}
+
+// Un envío de campaña por contacto: evita mandar dos veces al reanudar y guarda el motivo si falló.
+model CampaignRecipient {
+  id         String   @id @default(cuid())
+  campaignId String
+  leadId     String
+  status     String // SENT | FAILED
+  error      String?
+  createdAt  DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, leadId])
+  @@map("campaign_recipients")
 }
 
 enum CampaignType {
