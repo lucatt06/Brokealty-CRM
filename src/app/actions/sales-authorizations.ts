@@ -67,17 +67,38 @@ type RuleInput = {
   requiredApproverRole?: "ADMIN" | "SUPER_ADMIN";
 };
 
+const RULE_TRIGGERS: AuthorizationTrigger[] = ["BELOW_MINIMUM_PRICE", "DISCOUNT_THRESHOLD", "FINANCED_SALE", "HIGH_VALUE"];
+
+function validateRule(data: RuleInput) {
+  if (!data.name.trim()) throw new UserError("La regla necesita un nombre.");
+  if (!RULE_TRIGGERS.includes(data.trigger)) throw new UserError("Condición no válida.");
+  if (data.trigger === "DISCOUNT_THRESHOLD") {
+    const v = data.discountPercentThreshold;
+    if (v == null || !Number.isFinite(v) || v <= 0 || v >= 100) throw new UserError("El umbral de descuento debe estar entre 0 y 100.");
+  }
+  if (data.trigger === "HIGH_VALUE") {
+    const v = data.amountThreshold;
+    if (v == null || !Number.isFinite(v) || v <= 0) throw new UserError("Indica un monto umbral mayor que 0.");
+  }
+}
+
+/** Solo se guarda el umbral que corresponde a la condición elegida. */
+function ruleData(data: RuleInput) {
+  return {
+    name: data.name.trim(), trigger: data.trigger,
+    discountPercentThreshold: data.trigger === "DISCOUNT_THRESHOLD" ? data.discountPercentThreshold ?? null : null,
+    amountThreshold: data.trigger === "HIGH_VALUE" ? data.amountThreshold ?? null : null,
+    requiredApproverRole: data.requiredApproverRole ?? "ADMIN",
+  };
+}
+
 async function createAuthorizationRule__impl(workspaceId: string, data: RuleInput) {
   const ctx0 = await requireAdminCtx();
   assertWorkspace(ctx0, workspaceId);
   await requireAdmin();
+  validateRule(data);
   await prisma.authorizationRule.create({
-    data: {
-      workspaceId, name: data.name.trim(), trigger: data.trigger,
-      discountPercentThreshold: data.discountPercentThreshold ?? null,
-      amountThreshold: data.amountThreshold ?? null,
-      requiredApproverRole: data.requiredApproverRole ?? "ADMIN",
-    },
+    data: { workspaceId, ...ruleData(data) },
   });
   revalidatePath("/configuracion");
 }
@@ -86,15 +107,8 @@ async function updateAuthorizationRule__impl(id: string, data: RuleInput) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorizationRule", id, ctx0.workspace.id);
   await requireAdmin();
-  await prisma.authorizationRule.update({
-    where: { id },
-    data: {
-      name: data.name.trim(), trigger: data.trigger,
-      discountPercentThreshold: data.discountPercentThreshold ?? null,
-      amountThreshold: data.amountThreshold ?? null,
-      requiredApproverRole: data.requiredApproverRole ?? "ADMIN",
-    },
-  });
+  validateRule(data);
+  await prisma.authorizationRule.update({ where: { id }, data: ruleData(data) });
   revalidatePath("/configuracion");
 }
 

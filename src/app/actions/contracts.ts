@@ -9,9 +9,16 @@ import { renderContractPdf } from "@/lib/pdf/contract-pdf";
 import { uploadContractPdf } from "@/lib/storage/upload-contract-pdf";
 
 // ── Plantillas ───────────────────────────────────────────────────
+function validateTemplate(data: { name: string; documentType: string; bodyTemplate: string }) {
+  if (!data.name.trim()) throw new UserError("La plantilla necesita un nombre.");
+  if (!data.documentType.trim()) throw new UserError("Indica el tipo de documento.");
+  if (!data.bodyTemplate.trim()) throw new UserError("El contenido de la plantilla está vacío.");
+}
+
 async function createContractTemplate__impl(workspaceId: string, data: { name: string; documentType: string; bodyTemplate: string }) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   assertWorkspace(ctx, workspaceId);
+  validateTemplate(data);
   await prisma.contractTemplate.create({
     data: { workspaceId, name: data.name.trim(), documentType: data.documentType.trim(), bodyTemplate: data.bodyTemplate },
   });
@@ -21,6 +28,7 @@ async function createContractTemplate__impl(workspaceId: string, data: { name: s
 async function updateContractTemplate__impl(id: string, data: { name: string; documentType: string; bodyTemplate: string }) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   await assertOwns("contractTemplate", id, ctx.workspace.id);
+  validateTemplate(data);
   await prisma.contractTemplate.update({
     where: { id },
     data: { name: data.name.trim(), documentType: data.documentType.trim(), bodyTemplate: data.bodyTemplate },
@@ -32,6 +40,14 @@ async function toggleContractTemplateActive__impl(id: string, isActive: boolean)
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   await assertOwns("contractTemplate", id, ctx.workspace.id);
   await prisma.contractTemplate.update({ where: { id }, data: { isActive } });
+  revalidatePath("/configuracion");
+}
+
+/** Los contratos ya generados conservan su texto (templateId pasa a null). */
+async function deleteContractTemplate__impl(id: string) {
+  const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
+  await assertOwns("contractTemplate", id, ctx.workspace.id);
+  await prisma.contractTemplate.delete({ where: { id } });
   revalidatePath("/configuracion");
 }
 
@@ -129,6 +145,7 @@ async function voidContract__impl(contractId: string) {
 export async function createContractTemplate(...args: Parameters<typeof createContractTemplate__impl>) { return safeAction(() => createContractTemplate__impl(...args)); }
 export async function updateContractTemplate(...args: Parameters<typeof updateContractTemplate__impl>) { return safeAction(() => updateContractTemplate__impl(...args)); }
 export async function toggleContractTemplateActive(...args: Parameters<typeof toggleContractTemplateActive__impl>) { return safeAction(() => toggleContractTemplateActive__impl(...args)); }
+export async function deleteContractTemplate(...args: Parameters<typeof deleteContractTemplate__impl>) { return safeAction(() => deleteContractTemplate__impl(...args)); }
 export async function generateContract(...args: Parameters<typeof generateContract__impl>) { return safeAction(() => generateContract__impl(...args)); }
 export async function markContractSigned(...args: Parameters<typeof markContractSigned__impl>) { return safeAction(() => markContractSigned__impl(...args)); }
 export async function voidContract(...args: Parameters<typeof voidContract__impl>) { return safeAction(() => voidContract__impl(...args)); }

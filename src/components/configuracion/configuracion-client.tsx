@@ -8,11 +8,11 @@ import { Building2, User, Users, Plus, Shield, MoreVertical, Check, Globe, FileS
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import {
-  updateWorkspaceGeneral, updateMyProfile, inviteTeamMember, updateMemberRole, toggleMemberActive,
+  updateWorkspaceGeneral, updateMyProfile, inviteTeamMember, updateMemberRole, toggleMemberActive, changeMyPassword, resendInvite,
 } from "@/app/actions/settings";
 import { PaginaWebTab, type WebsiteConfigInfo } from "@/components/pagina-web/pagina-web-tab";
 import {
-  createContractTemplate, updateContractTemplate, toggleContractTemplateActive,
+  createContractTemplate, updateContractTemplate, toggleContractTemplateActive, deleteContractTemplate,
 } from "@/app/actions/contracts";
 import {
   createAuthorizationRule, updateAuthorizationRule, toggleAuthorizationRuleActive, deleteAuthorizationRule,
@@ -27,7 +27,7 @@ type WorkspaceInfo = {
 };
 type CurrentUser = { id: string; name: string; email: string; phone: string | null; avatarUrl: string | null; role: string } | null;
 type Member = {
-  id: string; role: string; isActive: boolean; joinedAt: string;
+  id: string; role: string; isActive: boolean; joinedAt: string; invitePending: boolean;
   user: { id: string; name: string; email: string; avatarUrl: string | null; phone: string | null };
 };
 type ContractTemplateInfo = { id: string; name: string; documentType: string; bodyTemplate: string; isActive: boolean };
@@ -43,7 +43,15 @@ const ROLE_COLOR: Record<string, string> = {
   AGENTE: "bg-gray-100 text-gray-600",
 };
 const CURRENCIES = ["DOP", "USD"];
+const CURRENCY_LABEL: Record<string, string> = { DOP: "Peso dominicano (RD$)", USD: "Dólar (US$)" };
 const TIMEZONES = ["America/Santo_Domingo", "America/New_York", "America/Mexico_City", "America/Bogota"];
+const TIMEZONE_LABEL: Record<string, string> = {
+  "America/Santo_Domingo": "República Dominicana (Santo Domingo)",
+  "America/New_York": "Nueva York / Miami",
+  "America/Mexico_City": "Ciudad de México",
+  "America/Bogota": "Bogotá / Lima / Panamá",
+};
+const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tab = "general" | "perfil" | "equipo" | "pagina-web" | "contratos";
 
@@ -102,18 +110,26 @@ function GeneralTab({ workspace }: { workspace: WorkspaceInfo }) {
   const [instagramHandle, setInstagramHandle] = useState(workspace.instagramHandle ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSave() {
+    if (!name.trim()) { setError("El nombre del negocio es obligatorio."); return; }
     setSaving(true);
     setSaved(false);
-    unwrap(await updateWorkspaceGeneral(workspace.id, {
-      name: name.trim(), logoUrl: logoUrl.trim() || null, currency, timezone,
-      whatsappNumber: whatsappNumber.trim() || null, facebookPageId: facebookPageId.trim() || null, instagramHandle: instagramHandle.trim() || null,
-    }));
-    setSaving(false);
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 2000);
+    setError("");
+    try {
+      unwrap(await updateWorkspaceGeneral(workspace.id, {
+        name: name.trim(), logoUrl: logoUrl.trim() || null, currency, timezone,
+        whatsappNumber: whatsappNumber.trim() || null, facebookPageId: facebookPageId.trim() || null, instagramHandle: instagramHandle.trim() || null,
+      }));
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      setError(errMsg(e, "No se pudieron guardar los cambios."));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -130,13 +146,13 @@ function GeneralTab({ workspace }: { workspace: WorkspaceInfo }) {
         <div>
           <FieldLabel>Moneda</FieldLabel>
           <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary bg-white">
-            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {CURRENCIES.map((c) => <option key={c} value={c}>{CURRENCY_LABEL[c] ?? c}</option>)}
           </select>
         </div>
         <div>
           <FieldLabel>Zona horaria</FieldLabel>
           <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary bg-white">
-            {TIMEZONES.map((t) => <option key={t} value={t}>{t}</option>)}
+            {(TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]).map((t) => <option key={t} value={t}>{TIMEZONE_LABEL[t] ?? t}</option>)}
           </select>
         </div>
       </div>
@@ -158,6 +174,7 @@ function GeneralTab({ workspace }: { workspace: WorkspaceInfo }) {
         </div>
         <p className="text-[11px] text-muted-foreground mt-2">Para conectar canales de verdad (WhatsApp, etc.) usa Integraciones — esto es solo información de referencia.</p>
       </div>
+      {error && <p className="text-[12px] text-red-500">{error}</p>}
       <div className="flex justify-end pt-1">
         <button onClick={handleSave} disabled={saving}
           className="flex items-center gap-1.5 text-[13px] font-medium text-white bg-primary hover:bg-primary/90 rounded-md px-4 py-2 transition-colors disabled:opacity-50">
@@ -176,6 +193,7 @@ function PerfilTab({ currentUser }: { currentUser: CurrentUser }) {
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatarUrl ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
 
   if (!currentUser) {
     return <div className="bg-white border border-gray-200 rounded-xl p-5 text-[13px] text-muted-foreground">No se pudo cargar tu sesión.</div>;
@@ -183,13 +201,20 @@ function PerfilTab({ currentUser }: { currentUser: CurrentUser }) {
 
   async function handleSave() {
     if (!currentUser) return;
+    if (!name.trim()) { setError("El nombre es obligatorio."); return; }
     setSaving(true);
     setSaved(false);
-    unwrap(await updateMyProfile(currentUser.id, { name: name.trim(), phone: phone.trim() || null, avatarUrl: avatarUrl.trim() || null }));
-    setSaving(false);
-    setSaved(true);
-    router.refresh();
-    setTimeout(() => setSaved(false), 2000);
+    setError("");
+    try {
+      unwrap(await updateMyProfile(currentUser.id, { name: name.trim(), phone: phone.trim() || null, avatarUrl: avatarUrl.trim() || null }));
+      setSaved(true);
+      router.refresh();
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      setError(errMsg(e, "No se pudo guardar tu perfil."));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -212,7 +237,7 @@ function PerfilTab({ currentUser }: { currentUser: CurrentUser }) {
       <div>
         <FieldLabel>Correo</FieldLabel>
         <input value={currentUser.email} disabled className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] bg-gray-50 text-gray-400" />
-        <p className="text-[11px] text-muted-foreground mt-1">El correo se administra desde tu cuenta de autenticación, no se puede editar aquí.</p>
+        <p className="text-[11px] text-muted-foreground mt-1">Es tu usuario para iniciar sesión; si necesitas cambiarlo, pídeselo al administrador de la plataforma.</p>
       </div>
       <div>
         <FieldLabel>Teléfono</FieldLabel>
@@ -222,10 +247,65 @@ function PerfilTab({ currentUser }: { currentUser: CurrentUser }) {
         <FieldLabel>URL de foto de perfil</FieldLabel>
         <input value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://…" className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
       </div>
+      {error && <p className="text-[12px] text-red-500">{error}</p>}
       <div className="flex justify-end pt-1">
         <button onClick={handleSave} disabled={saving}
           className="flex items-center gap-1.5 text-[13px] font-medium text-white bg-primary hover:bg-primary/90 rounded-md px-4 py-2 transition-colors disabled:opacity-50">
           {saved ? <><Check className="h-3.5 w-3.5" /> Guardado</> : saving ? "Guardando…" : "Guardar cambios"}
+        </button>
+      </div>
+      <PasswordSection />
+    </div>
+  );
+}
+
+function PasswordSection() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function handleChange() {
+    if (!current || !next) { setMsg({ ok: false, text: "Completa la contraseña actual y la nueva." }); return; }
+    if (next.length < 8) { setMsg({ ok: false, text: "La nueva contraseña debe tener al menos 8 caracteres." }); return; }
+    if (next !== confirm) { setMsg({ ok: false, text: "La confirmación no coincide con la nueva contraseña." }); return; }
+    setSaving(true);
+    setMsg(null);
+    try {
+      unwrap(await changeMyPassword(current, next));
+      setCurrent(""); setNext(""); setConfirm("");
+      setMsg({ ok: true, text: "Contraseña actualizada." });
+    } catch (e) {
+      setMsg({ ok: false, text: errMsg(e, "No se pudo cambiar la contraseña.") });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputCls = "w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary";
+  return (
+    <div className="pt-4 border-t border-gray-100 space-y-3">
+      <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide">Cambiar contraseña</p>
+      <div>
+        <FieldLabel>Contraseña actual</FieldLabel>
+        <input type="password" autoComplete="current-password" aria-label="Contraseña actual" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputCls} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <FieldLabel>Nueva contraseña</FieldLabel>
+          <input type="password" autoComplete="new-password" aria-label="Nueva contraseña" value={next} onChange={(e) => setNext(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <FieldLabel>Confirmar nueva contraseña</FieldLabel>
+          <input type="password" autoComplete="new-password" aria-label="Confirmar nueva contraseña" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputCls} />
+        </div>
+      </div>
+      {msg && <p className={cn("text-[12px]", msg.ok ? "text-green-600" : "text-red-500")}>{msg.text}</p>}
+      <div className="flex justify-end">
+        <button onClick={handleChange} disabled={saving}
+          className="text-[13px] font-medium text-primary border border-primary/30 hover:bg-primary/5 rounded-md px-4 py-2 transition-colors disabled:opacity-50">
+          {saving ? "Cambiando…" : "Cambiar contraseña"}
         </button>
       </div>
     </div>
@@ -237,16 +317,32 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
   const router = useRouter();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<{ name: string; link: string; emailed: boolean } | null>(null);
 
-  async function handleRoleChange(memberId: string, role: "ADMIN" | "AGENTE") {
-    unwrap(await updateMemberRole(memberId, role));
+  async function attempt(fn: () => Promise<unknown>) {
     setOpenMenuId(null);
-    router.refresh();
+    try {
+      unwrap(await fn());
+      router.refresh();
+    } catch (e) {
+      window.alert(errMsg(e, "No se pudo completar la acción."));
+    }
   }
-  async function handleToggleActive(memberId: string, isActive: boolean) {
-    unwrap(await toggleMemberActive(memberId, isActive));
+  function handleRoleChange(m: Member, role: "ADMIN" | "AGENTE") {
+    return attempt(() => updateMemberRole(m.id, role));
+  }
+  function handleToggleActive(m: Member) {
+    if (m.isActive && !window.confirm(`¿Desactivar a ${m.user.name}? Ya no podrá iniciar sesión hasta que lo reactives.`)) { setOpenMenuId(null); return; }
+    return attempt(() => toggleMemberActive(m.id, !m.isActive));
+  }
+  async function handleResend(m: Member) {
     setOpenMenuId(null);
-    router.refresh();
+    try {
+      const r = unwrap(await resendInvite(m.id));
+      setInviteLink({ name: m.user.name, ...r });
+    } catch (e) {
+      window.alert(errMsg(e, "No se pudo generar la invitación."));
+    }
   }
 
   return (
@@ -261,7 +357,7 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
       )}
       <div className="bg-white border border-gray-200 rounded-xl divide-y divide-gray-100">
         {members.map((m) => (
-          <div key={m.id} className={cn("flex items-center gap-3 px-4 py-3", !m.isActive && "opacity-50")}>
+          <div key={m.id} data-member={m.user.email} className={cn("flex items-center gap-3 px-4 py-3", !m.isActive && "opacity-50")}>
             <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[12px] font-semibold shrink-0">
               {m.user.name.slice(0, 2).toUpperCase()}
             </div>
@@ -272,6 +368,7 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
             <span className={cn("text-[10.5px] font-medium rounded-full px-2 py-0.5 shrink-0", ROLE_COLOR[m.role] ?? "bg-gray-100 text-gray-600")}>
               {ROLE_LABEL[m.role] ?? m.role}
             </span>
+            {m.invitePending && m.isActive && <span className="text-[10.5px] font-medium text-amber-600 bg-amber-50 rounded-full px-2 py-0.5 shrink-0">Invitación pendiente</span>}
             {!m.isActive && <span className="text-[10.5px] font-medium text-gray-400 shrink-0">Inactivo</span>}
             {canManage && m.role !== "SUPER_ADMIN" && (
               <div className="relative shrink-0">
@@ -280,11 +377,17 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
                 </button>
                 {openMenuId === m.id && (
                   <div className="absolute right-0 top-8 z-10 bg-white border border-gray-200 rounded-lg shadow-lg py-1 w-44">
-                    <button onClick={() => handleRoleChange(m.id, m.role === "ADMIN" ? "AGENTE" : "ADMIN")}
+                    <button onClick={() => handleRoleChange(m, m.role === "ADMIN" ? "AGENTE" : "ADMIN")}
                       className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50 flex items-center gap-2">
                       <Shield className="h-3.5 w-3.5" /> {m.role === "ADMIN" ? "Hacer Agente" : "Hacer Administrador"}
                     </button>
-                    <button onClick={() => handleToggleActive(m.id, !m.isActive)}
+                    {m.invitePending && (
+                      <button onClick={() => handleResend(m)}
+                        className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50">
+                        Reenviar invitación
+                      </button>
+                    )}
+                    <button onClick={() => handleToggleActive(m)}
                       className="w-full text-left px-3 py-2 text-[12.5px] text-red-600 hover:bg-red-50">
                       {m.isActive ? "Desactivar" : "Reactivar"}
                     </button>
@@ -297,13 +400,45 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
       </div>
 
       <AnimatePresence>
-        {inviteOpen && <InviteModal workspaceId={workspaceId} onClose={() => setInviteOpen(false)} onInvited={() => { setInviteOpen(false); router.refresh(); }} />}
+        {inviteOpen && <InviteModal workspaceId={workspaceId} onClose={() => setInviteOpen(false)} onInvited={(r) => { setInviteOpen(false); setInviteLink(r); router.refresh(); }} />}
+        {inviteLink && <InviteLinkModal info={inviteLink} onClose={() => setInviteLink(null)} />}
       </AnimatePresence>
     </div>
   );
 }
 
-function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string; onClose: () => void; onInvited: () => void }) {
+function InviteLinkModal({ info, onClose }: { info: { name: string; link: string; emailed: boolean }; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(info.link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copia el enlace:", info.link);
+    }
+  }
+  return (
+    <ModalShell icon={Users} iconColor="text-primary" iconBg="bg-primary/10" title="Invitación lista" subtitle={info.name} onClose={onClose} width={480}
+      footer={<><div /><button onClick={onClose} className="text-[13px] font-medium text-white bg-primary hover:bg-primary/90 rounded-md px-3.5 py-2">Listo</button></>}>
+      <div className="p-5 space-y-3">
+        <p className={cn("text-[12.5px]", info.emailed ? "text-gray-600" : "text-amber-700")}>
+          {info.emailed
+            ? "Le enviamos un correo con el enlace para crear su contraseña. También puedes compartirle este enlace (válido 7 días):"
+            : "No hay correo configurado en la plataforma, así que no se envió ningún email. Comparte este enlace con la persona (por WhatsApp, por ejemplo) para que cree su contraseña. Es válido por 7 días:"}
+        </p>
+        <div className="flex gap-2">
+          <input readOnly value={info.link} data-testid="invite-link" className="flex-1 border border-gray-200 rounded-md px-3 py-2 text-[12px] font-mono bg-gray-50" onFocus={(e) => e.target.select()} />
+          <button onClick={copy} className="text-[12.5px] font-medium text-primary border border-primary/30 hover:bg-primary/5 rounded-md px-3 py-2 shrink-0">
+            {copied ? "Copiado" : "Copiar"}
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string; onClose: () => void; onInvited: (r: { name: string; link: string; emailed: boolean }) => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<"ADMIN" | "AGENTE">("AGENTE");
@@ -315,8 +450,8 @@ function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string;
     setSaving(true);
     setError("");
     try {
-      unwrap(await inviteTeamMember(workspaceId, email.trim(), name.trim(), role));
-      onInvited();
+      const r = unwrap(await inviteTeamMember(workspaceId, email.trim(), name.trim(), role));
+      onInvited({ name: name.trim() || email.trim(), ...r });
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo invitar al usuario.");
       setSaving(false);
@@ -324,7 +459,7 @@ function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string;
   }
 
   return (
-    <ModalShell icon={Users} iconColor="text-primary" iconBg="bg-primary/10" title="Invitar miembro" subtitle="Se le enviará un correo de invitación" onClose={onClose}
+    <ModalShell icon={Users} iconColor="text-primary" iconBg="bg-primary/10" title="Invitar miembro" subtitle="Recibirá un enlace para crear su contraseña" onClose={onClose}
       width={440}
       footer={<>
         <div />
@@ -359,6 +494,10 @@ function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string;
 }
 
 // ── Contratos + Autorización de venta (Fase 2B) ─────────────────────
+const DOCUMENT_TYPES = ["Contrato de compraventa", "Contrato de alquiler", "Promesa de venta", "Contrato de exclusividad", "Recibo de reserva"];
+/** Las plantillas viejas guardaban claves tipo "contrato_compraventa". */
+const docTypeLabel = (t: string) => (t.includes("_") ? t.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : t);
+
 const TRIGGER_LABELS: Record<AuthorizationTrigger, string> = {
   BELOW_MINIMUM_PRICE: "Precio por debajo del mínimo",
   DISCOUNT_THRESHOLD: "Descuento mayor a un %",
@@ -378,20 +517,21 @@ function ContratosTab({ workspaceId, templates, rules }: { workspaceId: string; 
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-[13px] font-semibold text-gray-900">Plantillas de contrato</p>
-            <p className="text-[11.5px] text-muted-foreground">Placeholders: {"{{cliente.nombre}}"}, {"{{propiedad.info}}"}, {"{{orden.numero}}"}, {"{{orden.precio}}"}, {"{{agente.nombre}}"}</p>
+            <p className="text-[11.5px] text-muted-foreground">Se usan al generar el contrato desde una orden de venta.</p>
           </div>
           <button onClick={() => setTemplateModal("new")} className="flex items-center gap-1.5 text-[12.5px] font-medium text-white bg-primary hover:bg-primary/90 rounded-md px-3 py-1.5"><Plus className="h-3.5 w-3.5" /> Nueva plantilla</button>
         </div>
         <div className="divide-y divide-gray-100">
           {templates.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 py-2.5">
+            <div key={t.id} data-template={t.name} className="flex items-center gap-3 py-2.5">
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-medium text-gray-900 truncate">{t.name}</p>
-                <p className="text-[11px] text-muted-foreground">{t.documentType}</p>
+                <p className="text-[11px] text-muted-foreground">{docTypeLabel(t.documentType)}</p>
               </div>
               {!t.isActive && <span className="text-[10.5px] text-gray-400">Inactiva</span>}
               <button onClick={() => setTemplateModal(t)} className="text-[11.5px] text-primary hover:underline">Editar</button>
               <button onClick={() => toggleContractTemplateActive(t.id, !t.isActive).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción."))} className="text-[11.5px] text-muted-foreground hover:underline">{t.isActive ? "Desactivar" : "Activar"}</button>
+              <button title="Eliminar plantilla" onClick={() => { if (confirm(`¿Eliminar la plantilla "${t.name}"? Los contratos ya generados no se borran.`)) deleteContractTemplate(t.id).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(errMsg(e, "No se pudo eliminar."))); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
           {templates.length === 0 && <p className="text-[12px] text-muted-foreground py-2">Sin plantillas todavía.</p>}
@@ -408,19 +548,19 @@ function ContratosTab({ workspaceId, templates, rules }: { workspaceId: string; 
         </div>
         <div className="divide-y divide-gray-100">
           {rules.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 py-2.5">
+            <div key={r.id} data-auth-rule={r.name} className="flex items-center gap-3 py-2.5">
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-medium text-gray-900 truncate">{r.name}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {TRIGGER_LABELS[r.trigger]}
                   {r.discountPercentThreshold != null && ` — umbral ${r.discountPercentThreshold}%`}
-                  {r.amountThreshold != null && ` — umbral ${r.amountThreshold}`}
+                  {r.amountThreshold != null && ` — más de ${new Intl.NumberFormat("es-DO").format(r.amountThreshold)}`}
                 </p>
               </div>
               {!r.isActive && <span className="text-[10.5px] text-gray-400">Inactiva</span>}
               <button onClick={() => setRuleModal(r)} className="text-[11.5px] text-primary hover:underline">Editar</button>
               <button onClick={() => toggleAuthorizationRuleActive(r.id, !r.isActive).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción."))} className="text-[11.5px] text-muted-foreground hover:underline">{r.isActive ? "Desactivar" : "Activar"}</button>
-              <button onClick={() => { if (confirm(`¿Eliminar la regla "${r.name}"?`)) deleteAuthorizationRule(r.id).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.")); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+              <button title="Eliminar regla" onClick={() => { if (confirm(`¿Eliminar la regla "${r.name}"?`)) deleteAuthorizationRule(r.id).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.")); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
           {rules.length === 0 && <p className="text-[12px] text-muted-foreground py-2">Sin reglas configuradas — ninguna venta requiere autorización hoy.</p>}
@@ -439,22 +579,42 @@ function ContratosTab({ workspaceId, templates, rules }: { workspaceId: string; 
   );
 }
 
+/** Deben coincidir con los valores de generateContract() en src/app/actions/contracts.ts. */
+const PLACEHOLDERS: [string, string][] = [
+  ["{{cliente.nombre}}", "Cliente"], ["{{cliente.telefono}}", "Teléfono del cliente"],
+  ["{{propiedad.info}}", "Propiedad"], ["{{propiedad.direccion}}", "Dirección"],
+  ["{{orden.numero}}", "N.º de orden"], ["{{orden.precio}}", "Precio"], ["{{orden.moneda}}", "Moneda"],
+  ["{{orden.fecha}}", "Fecha"], ["{{agente.nombre}}", "Agente"],
+];
+
 function TemplateModal({ workspaceId, template, onClose, onSaved }: { workspaceId: string; template: ContractTemplateInfo | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(template?.name ?? "");
-  const [documentType, setDocumentType] = useState(template?.documentType ?? "contrato_compraventa");
+  const [documentType, setDocumentType] = useState(template ? docTypeLabel(template.documentType) : DOCUMENT_TYPES[0]);
   const [bodyTemplate, setBodyTemplate] = useState(template?.bodyTemplate ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSave() {
-    if (!name.trim() || !bodyTemplate.trim()) return;
+    if (!name.trim()) { setError("La plantilla necesita un nombre."); return; }
+    if (!bodyTemplate.trim()) { setError("Escribe el contenido de la plantilla."); return; }
     setSaving(true);
-    if (template) unwrap(await updateContractTemplate(template.id, { name, documentType, bodyTemplate }));
-    else unwrap(await createContractTemplate(workspaceId, { name, documentType, bodyTemplate }));
-    setSaving(false); onSaved();
+    setError("");
+    try {
+      if (template) unwrap(await updateContractTemplate(template.id, { name, documentType, bodyTemplate }));
+      else unwrap(await createContractTemplate(workspaceId, { name, documentType, bodyTemplate }));
+      onSaved();
+    } catch (e) {
+      setError(errMsg(e, "No se pudo guardar la plantilla."));
+      setSaving(false);
+    }
+  }
+
+  function insert(ph: string) {
+    setBodyTemplate((b) => (b && !b.endsWith(" ") && !b.endsWith("\n") ? `${b} ${ph}` : `${b}${ph}`));
   }
 
   return (
-    <ModalShell icon={FileSignature} iconColor="text-primary" iconBg="bg-primary/10" title={template ? "Editar plantilla" : "Nueva plantilla"} subtitle="Usa placeholders {{cliente.nombre}} etc." onClose={onClose} width={520}
+    <ModalShell icon={FileSignature} iconColor="text-primary" iconBg="bg-primary/10" title={template ? "Editar plantilla" : "Nueva plantilla"} subtitle="Los campos entre llaves se reemplazan con los datos de la venta" onClose={onClose} width={560}
       footer={<>
         <div />
         <div className="flex gap-2">
@@ -469,13 +629,24 @@ function TemplateModal({ workspaceId, template, onClose, onSaved }: { workspaceI
         </div>
         <div>
           <FieldLabel>Tipo de documento</FieldLabel>
-          <input value={documentType} onChange={(e) => setDocumentType(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
+          <select aria-label="Tipo de documento" value={documentType} onChange={(e) => setDocumentType(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary bg-white">
+            {(DOCUMENT_TYPES.includes(documentType) ? DOCUMENT_TYPES : [documentType, ...DOCUMENT_TYPES]).map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
         </div>
         <div>
           <FieldLabel required>Contenido de la plantilla</FieldLabel>
-          <textarea value={bodyTemplate} onChange={(e) => setBodyTemplate(e.target.value)} rows={10}
+          <div className="flex flex-wrap gap-1 mb-1.5">
+            {PLACEHOLDERS.map(([ph, label]) => (
+              <button key={ph} type="button" onClick={() => insert(ph)} title={ph}
+                className="text-[11px] rounded-full border border-gray-200 px-2 py-0.5 text-gray-600 hover:border-primary hover:text-primary">
+                + {label}
+              </button>
+            ))}
+          </div>
+          <textarea aria-label="Contenido de la plantilla" value={bodyTemplate} onChange={(e) => setBodyTemplate(e.target.value)} rows={10}
             className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary font-mono resize-none" />
         </div>
+        {error && <p className="text-[11.5px] text-red-500">{error}</p>}
       </div>
     </ModalShell>
   );
@@ -487,18 +658,25 @@ function RuleModal({ workspaceId, rule, onClose, onSaved }: { workspaceId: strin
   const [discountPercentThreshold, setDiscountPercentThreshold] = useState(rule?.discountPercentThreshold != null ? String(rule.discountPercentThreshold) : "");
   const [amountThreshold, setAmountThreshold] = useState(rule?.amountThreshold != null ? String(rule.amountThreshold) : "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSave() {
-    if (!name.trim()) return;
+    if (!name.trim()) { setError("La regla necesita un nombre."); return; }
     setSaving(true);
+    setError("");
     const data = {
       name, trigger,
       discountPercentThreshold: discountPercentThreshold ? Number(discountPercentThreshold) : null,
       amountThreshold: amountThreshold ? Number(amountThreshold) : null,
     };
-    if (rule) unwrap(await updateAuthorizationRule(rule.id, data));
-    else unwrap(await createAuthorizationRule(workspaceId, data));
-    setSaving(false); onSaved();
+    try {
+      if (rule) unwrap(await updateAuthorizationRule(rule.id, data));
+      else unwrap(await createAuthorizationRule(workspaceId, data));
+      onSaved();
+    } catch (e) {
+      setError(errMsg(e, "No se pudo guardar la regla."));
+      setSaving(false);
+    }
   }
 
   return (
@@ -523,16 +701,19 @@ function RuleModal({ workspaceId, rule, onClose, onSaved }: { workspaceId: strin
         </div>
         {trigger === "DISCOUNT_THRESHOLD" && (
           <div>
-            <FieldLabel>Umbral de descuento (%)</FieldLabel>
-            <input type="number" value={discountPercentThreshold} onChange={(e) => setDiscountPercentThreshold(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
+            <FieldLabel required>Umbral de descuento (%)</FieldLabel>
+            <input type="number" aria-label="Umbral de descuento" min="0" max="100" value={discountPercentThreshold} onChange={(e) => setDiscountPercentThreshold(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
           </div>
         )}
         {trigger === "HIGH_VALUE" && (
           <div>
-            <FieldLabel>Umbral de monto</FieldLabel>
-            <input type="number" value={amountThreshold} onChange={(e) => setAmountThreshold(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
+            <FieldLabel required>Ventas por encima de (en la moneda de la orden)</FieldLabel>
+            <input type="number" aria-label="Umbral de monto" min="0" value={amountThreshold} onChange={(e) => setAmountThreshold(e.target.value)} className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" />
           </div>
         )}
+        {trigger === "BELOW_MINIMUM_PRICE" && <p className="text-[11.5px] text-muted-foreground">Usa el &quot;Precio mínimo&quot; de cada propiedad del catálogo.</p>}
+        {trigger === "FINANCED_SALE" && <p className="text-[11.5px] text-muted-foreground">Ventas con financiamiento bancario o pago mixto.</p>}
+        {error && <p className="text-[11.5px] text-red-500">{error}</p>}
       </div>
     </ModalShell>
   );
