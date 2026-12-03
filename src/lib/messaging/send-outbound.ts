@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { sendWhatsAppReply, sendMediaMessage } from "@/lib/evolution/client";
+import { sendWhatsAppReply, sendMediaMessage, sendAudioMessage, sendDocumentMessage } from "@/lib/evolution/client";
 import * as evo from "@/lib/evolution/client";
 import * as cloud from "@/lib/whatsapp-cloud/graph-client";
-import { sendWhatsAppCloudReply, sendImageMessage } from "@/lib/whatsapp-cloud/graph-client";
+import { sendWhatsAppCloudReply, sendImageMessage, sendCloudMediaMessage } from "@/lib/whatsapp-cloud/graph-client";
 import { getWorkspaceWhatsAppCloudConfig } from "@/lib/integrations/whatsapp-cloud-config";
 
 type EvolutionConfig = { instanceName?: string };
@@ -20,26 +20,28 @@ export async function sendOutboundWhatsApp(params: {
   externalId: string; // remoteJid (Evolution) o wa_id del cliente (Cloud API)
   text: string;
   inboundMessageId?: string; // solo lo usa Evolution (marcar leído + simular "escribiendo")
-}): Promise<{ externalId: string | null }> {
-  const { workspaceId, channel, externalId, text, inboundMessageId } = params;
+  simulateTyping?: boolean;
+}): Promise<{ externalId: string | null; error?: string }> {
+  const { workspaceId, channel, externalId, text, inboundMessageId, simulateTyping } = params;
 
   if (channel === "WHATSAPP_PERSONAL") {
     const integration = await prisma.integration.findFirst({
       where: { workspaceId, type: "WHATSAPP_EVOLUTION", isActive: true },
     });
     const instanceName = (integration?.config as EvolutionConfig | undefined)?.instanceName;
-    if (!instanceName) return { externalId: null };
+    if (!instanceName) return { externalId: null, error: "WhatsApp no está conectado. Conéctalo en Integraciones." };
 
-    const sent = await sendWhatsAppReply({ instanceName, remoteJid: externalId, text, inboundMessageId }).catch((err) => {
+    const sent = await sendWhatsAppReply({ instanceName, remoteJid: externalId, text, inboundMessageId, simulateTyping }).catch((err) => {
       console.error("Fallo enviando por Evolution:", err);
       return null;
     });
-    return { externalId: sent?.key?.id ?? null };
+    const id = sent?.key?.id ?? null;
+    return id ? { externalId: id } : { externalId: null, error: "WhatsApp no aceptó el mensaje. Revisa la conexión en Integraciones." };
   }
 
   if (channel === "WHATSAPP") {
     const config = await getWorkspaceWhatsAppCloudConfig(workspaceId);
-    if (!config) return { externalId: null };
+    if (!config) return { externalId: null, error: "WhatsApp Business no está conectado. Conéctalo en Integraciones." };
 
     const sent = await sendWhatsAppCloudReply({
       phoneNumberId: config.phoneNumberId,
@@ -50,48 +52,61 @@ export async function sendOutboundWhatsApp(params: {
       console.error("Fallo enviando por WhatsApp Cloud API:", err);
       return null;
     });
-    return { externalId: sent?.messages?.[0]?.id ?? null };
+    const id = sent?.messages?.[0]?.id ?? null;
+    return id ? { externalId: id } : { externalId: null, error: "WhatsApp Business no aceptó el mensaje." };
   }
 
-  return { externalId: null };
+  return { externalId: null, error: "Canal no soportado." };
 }
 
-/** Igual que sendOutboundWhatsApp pero para una foto/imagen — usado por send_property_photos. */
+/** Igual que sendOutboundWhatsApp pero para un archivo: foto (por defecto), nota de voz o documento. */
 export async function sendOutboundWhatsAppMedia(params: {
   workspaceId: string;
   channel: "WHATSAPP_PERSONAL" | "WHATSAPP";
   externalId: string;
   mediaUrl: string;
   caption?: string;
-}): Promise<{ externalId: string | null }> {
-  const { workspaceId, channel, externalId, mediaUrl, caption } = params;
+  kind?: "image" | "audio" | "document";
+  fileName?: string;
+  mimetype?: string;
+}): Promise<{ externalId: string | null; error?: string }> {
+  const { workspaceId, channel, externalId, mediaUrl, caption, kind = "image", fileName = "archivo", mimetype = "application/pdf" } = params;
 
   if (channel === "WHATSAPP_PERSONAL") {
     const integration = await prisma.integration.findFirst({
       where: { workspaceId, type: "WHATSAPP_EVOLUTION", isActive: true },
     });
     const instanceName = (integration?.config as EvolutionConfig | undefined)?.instanceName;
-    if (!instanceName) return { externalId: null };
+    if (!instanceName) return { externalId: null, error: "WhatsApp no está conectado. Conéctalo en Integraciones." };
 
-    const sent = await sendMediaMessage(instanceName, externalId, mediaUrl, "image", caption).catch((err) => {
-      console.error("Fallo enviando foto por Evolution:", err);
+    const send =
+      kind === "audio" ? sendAudioMessage(instanceName, externalId, mediaUrl)
+      : kind === "document" ? sendDocumentMessage(instanceName, externalId, mediaUrl, fileName, mimetype, caption)
+      : sendMediaMessage(instanceName, externalId, mediaUrl, "image", caption);
+    const sent = await send.catch((err) => {
+      console.error(`Fallo enviando ${kind} por Evolution:`, err);
       return null;
     });
-    return { externalId: sent?.key?.id ?? null };
+    const id = sent?.key?.id ?? null;
+    return id ? { externalId: id } : { externalId: null, error: "WhatsApp no aceptó el archivo. Revisa la conexión en Integraciones." };
   }
 
   if (channel === "WHATSAPP") {
     const config = await getWorkspaceWhatsAppCloudConfig(workspaceId);
-    if (!config) return { externalId: null };
+    if (!config) return { externalId: null, error: "WhatsApp Business no está conectado. Conéctalo en Integraciones." };
 
-    const sent = await sendImageMessage(config.phoneNumberId, config.accessToken, externalId, mediaUrl, caption).catch((err) => {
-      console.error("Fallo enviando foto por WhatsApp Cloud API:", err);
+    const send = kind === "image"
+      ? sendImageMessage(config.phoneNumberId, config.accessToken, externalId, mediaUrl, caption)
+      : sendCloudMediaMessage(config.phoneNumberId, config.accessToken, externalId, kind, mediaUrl, { filename: fileName, caption });
+    const sent = await send.catch((err) => {
+      console.error(`Fallo enviando ${kind} por WhatsApp Cloud API:`, err);
       return null;
     });
-    return { externalId: sent?.messages?.[0]?.id ?? null };
+    const id = sent?.messages?.[0]?.id ?? null;
+    return id ? { externalId: id } : { externalId: null, error: "WhatsApp Business no aceptó el archivo." };
   }
 
-  return { externalId: null };
+  return { externalId: null, error: "Canal no soportado." };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

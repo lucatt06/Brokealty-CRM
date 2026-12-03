@@ -2,6 +2,8 @@
 
 import { EditableName } from "@/components/leads/editable-name";
 import { BroPanel } from "@/components/bro/bro-panel";
+import { ComposerTools } from "@/components/conversaciones/composer-tools";
+import { uploadChatAttachment } from "@/app/actions/storage";
 import {
   DeletedBubble, LocationBubble, MessageMenu, PollBubble, PollModal, PropertyLocationModal, ReactionBadges,
   type RichMsg,
@@ -13,11 +15,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Send, Bot, MessageCircle, MessageSquare,
   Sparkles, Phone, Mail, Camera, Lock, Star, CheckCheck, Check, AlertCircle,
-  Paperclip, Smile, User, Trash2, Tag,
+  User, Trash2, Tag,
   ChevronDown, ChevronUp, ArrowUpDown, SlidersHorizontal,
   ExternalLink, CheckSquare, Square, Calendar,
   X, Car, Plus,
-  Minimize2, Zap, FileText, Clock, Folder,
+  Minimize2, FileText, Clock, Folder,
   Mic, AlertTriangle,
   MapPin, BarChart3,
 } from "lucide-react";
@@ -33,7 +35,7 @@ import { updateDealStage, updateDealStatus, createDeal, closeDeal } from "@/app/
 import { ModalShell } from "@/components/agentes/action-modals";
 import { registerPayment, deletePayment } from "@/app/actions/payments";
 import { addNote, createTask, toggleTask, deleteTask, createAppointment, updateAppointmentStatus } from "@/app/actions/leads";
-import { markConversationRead, sendMessage, sendVoiceNote, setConversationAiHandled, type Channel } from "@/app/actions/conversaciones";
+import { markConversationRead, sendMessage, sendVoiceNote, sendAttachment, setConversationAiHandled, type Channel } from "@/app/actions/conversaciones";
 import { uploadVoiceNote } from "@/app/actions/storage";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -462,6 +464,9 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   const [recordedUrl, setRecordedUrl]     = useState<string | null>(null);
   const [sendingVoice, setSendingVoice]   = useState(false);
   const [voiceError, setVoiceError]       = useState("");
+  const [sendError, setSendError]         = useState("");
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [broSeed, setBroSeed]             = useState<{ id: number; text: string } | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef   = useRef<Blob[]>([]);
   const streamRef        = useRef<MediaStream | null>(null);
@@ -539,13 +544,33 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
       setSendingVoice(false);
       return;
     }
-    await sendVoiceNote(selected.id, outChannel as Channel, result.url);
+    const sent = await sendVoiceNote(selected.id, outChannel as Channel, result.url);
+    if (!sent.ok) setVoiceError(sent.error);
     if (recordedUrl) URL.revokeObjectURL(recordedUrl);
     setRecordedBlob(null);
     setRecordedUrl(null);
     setRecordSeconds(0);
     setSendingVoice(false);
     router.refresh();
+  }
+
+  async function handleAttach(file: File) {
+    if (!selected) return;
+    setSendError(""); setUploadingFile(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file, file.name);
+      const up = await uploadChatAttachment(fd);
+      if (!up.url) { setSendError(up.error ?? "No se pudo subir el archivo."); return; }
+      const r = await sendAttachment(selected.id, up.url, file.type, file.name, input.trim() || undefined);
+      if (!r.ok) setSendError(r.error);
+      else setInput("");
+      router.refresh();
+    } catch {
+      setSendError("No se pudo enviar el archivo.");
+    } finally {
+      setUploadingFile(false);
+    }
   }
 
   async function handleToggleAiHandled() {
@@ -559,11 +584,13 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   async function handleSendComposer() {
     if (!selected || !input.trim() || sendingMessage) return;
     setSendingMessage(true);
+    setSendError("");
     try {
       if (composerMode === "note") {
         if (selected.lead) await addNote(selected.lead.workspaceId, selected.lead.id, input.trim());
       } else {
-        await sendMessage(selected.id, outChannel as Channel, input.trim());
+        const r = await sendMessage(selected.id, outChannel as Channel, input.trim());
+        if (!r.ok) setSendError(r.error);
       }
       setInput("");
       setComposerFocused(false);
@@ -619,8 +646,8 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   // Sync outChannel to last used channel when switching conversation
   useEffect(() => {
     if (!selected) return;
-    const last = selected.messages.at(-1)?.channel ?? selected.channel;
-    setOutChannel(last);
+    setOutChannel(selected.channel);
+    setSendError("");
   }, [selected?.id]);
 
   // Descarta cualquier grabación de voz en curso al cambiar de conversación
@@ -1241,8 +1268,8 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" side="top" className="w-44">
-                          {(["WHATSAPP", "FACEBOOK", "INSTAGRAM"] as const).map((ch) => {
-                            const meta = CH[ch];
+                          {[selected.channel].map((ch) => {
+                            const meta = CH[ch] ?? CH.WHATSAPP;
                             const Icon = meta.Icon;
                             return (
                               <DropdownMenuItem key={ch} onClick={() => { setOutChannel(ch); setComposerMode("message"); }}
@@ -1308,6 +1335,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
                         leadName={`${selected.lead.firstName} ${selected.lead.lastName ?? ""}`.trim()}
                         onUseDraft={(text) => { setInput(text); setComposerMode("message"); setComposerFocused(true); }}
                         onActed={() => router.refresh()}
+                        seed={broSeed}
                       />
                     ) : (<>
                     {/* Channel/mode label */}
@@ -1365,6 +1393,12 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
                       />
                     )}
 
+                    {sendError && (
+                      <p className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-red-500">
+                        <AlertTriangle className="h-3 w-3 shrink-0" /> {sendError}
+                      </p>
+                    )}
+
                     {voiceError && (
                       <p className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-red-500">
                         <AlertTriangle className="h-3 w-3 shrink-0" /> {voiceError}
@@ -1375,17 +1409,14 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
                     {!isRecording && !recordedBlob && (
                       <div className="flex items-center justify-between px-2 pb-2 pt-1 border-t border-border/50">
                         <div className="flex items-center gap-0">
-                          {([
-                            { Icon: Smile,     title: "Emoji" },
-                            { Icon: Paperclip, title: "Adjuntar" },
-                            { Icon: FileText,  title: "Plantilla" },
-                            { Icon: Zap,       title: "Sugerencia IA" },
-                          ] as const).map(({ Icon, title }) => (
-                            <button key={title} title={title}
-                              className="p-1.5 text-muted-foreground/50 hover:text-foreground rounded-md hover:bg-muted transition-colors">
-                              <Icon className="h-4 w-4" />
-                            </button>
-                          ))}
+                          <ComposerTools
+                            firstName={selected.lead?.firstName}
+                            onInsert={(text, replace) => { setInput((cur) => (replace || !cur ? text : `${cur}${cur.endsWith(" ") ? "" : " "}${text}`)); setComposerFocused(true); }}
+                            attachDisabled={composerMode !== "message" || !(selected.channel === "WHATSAPP" || selected.channel === "WHATSAPP_PERSONAL")}
+                            uploading={uploadingFile}
+                            onAttach={(f) => void handleAttach(f)}
+                            onSuggest={selected.lead ? () => { setBroSeed({ id: Date.now(), text: "Redáctame una respuesta para el último mensaje del cliente." }); setComposerMode("bro"); } : undefined}
+                          />
                           {composerMode === "message" && (selected.channel === "WHATSAPP" || selected.channel === "WHATSAPP_PERSONAL") && (
                             <>
                               <button title="Enviar ubicación de una propiedad" onClick={() => setLocationOpen(true)}

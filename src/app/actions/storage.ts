@@ -1,6 +1,7 @@
 "use server";
 
 import { putFile } from "@/lib/storage/blob";
+import { toPlayableAudio } from "@/lib/storage/transcode-audio";
 import { requireCtx } from "@/lib/auth/guards";
 import { UnsafeUrlError, assertPublicHttpUrl, readTextCapped, safeFetch } from "@/lib/net/safe-fetch";
 
@@ -73,9 +74,13 @@ export async function uploadVoiceNote(formData: FormData): Promise<Result> {
   if (file.size > MAX_VOICE_SIZE) return { error: "La nota de voz es demasiado larga." };
 
   const ext = file.type.includes("webm") ? "webm" : file.type.includes("ogg") ? "ogg" : file.type.includes("wav") ? "wav" : "m4a";
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const original = Buffer.from(await file.arrayBuffer());
+  // webm/ogg → m4a: se reproduce en todos los navegadores y WhatsApp (Evolution y API oficial) lo acepta como nota de voz.
+  const playable = await toPlayableAudio(original, file.type || "audio/webm");
   try {
-    return { url: await putFile(VOICE_BUCKET, buffer, file.type || "audio/webm", ext) };
+    return playable
+      ? { url: await putFile(VOICE_BUCKET, playable.buffer, playable.mimetype, playable.ext) }
+      : { url: await putFile(VOICE_BUCKET, original, file.type || "audio/webm", ext) };
   } catch (e) {
     console.error("[storage] fallo de subida:", e);
     return { error: "No se pudo subir la nota de voz. Intenta de nuevo." };

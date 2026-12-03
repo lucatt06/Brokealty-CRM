@@ -57,6 +57,18 @@ function fmt(value: number | null, currency: string) {
   }).format(value);
 }
 
+/** Suma por moneda: nunca se mezclan dólares con pesos ("US$700,000 + RD$3,000,000"). */
+function fmtSum(list: { value: number | null; currency: string; probability?: number }[], weighted = false) {
+  const by = new Map<string, number>();
+  for (const d of list) {
+    if (d.value == null) continue;
+    const cur = d.currency === "USD" ? "USD" : "DOP";
+    by.set(cur, (by.get(cur) ?? 0) + d.value * (weighted ? (d.probability ?? 0) / 100 : 1));
+  }
+  if (by.size === 0) return fmt(0, "DOP");
+  return [...by.entries()].sort(([a], [b]) => (a === "USD" ? -1 : b === "USD" ? 1 : 0)).map(([c, v]) => fmt(v, c)).join(" + ");
+}
+
 function daysAgo(dateStr: string) {
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86_400_000);
 }
@@ -188,11 +200,11 @@ function DealCard({
 
 // ── KanbanColumn ─────────────────────────────────────────
 function KanbanColumn({
-  id, label, color, count, totalValue, currency, isWon, isLost,
+  id, label, color, count, totalLabel, isWon, isLost,
   collapsed, onCollapse, onAddDeal, children,
 }: {
   id: string; label: string; color: string;
-  count: number; totalValue: number; currency: string;
+  count: number; totalLabel: string;
   isWon?: boolean; isLost?: boolean;
   collapsed: boolean; onCollapse: () => void;
   onAddDeal?: () => void;
@@ -226,7 +238,7 @@ function KanbanColumn({
           <div className="min-w-0">
             <p className="text-[13px] font-semibold truncate" style={{ color }}>{label}</p>
             <p className="text-[11px] text-gray-400">
-              {count} negocio{count !== 1 ? "s" : ""} · {fmt(totalValue, currency)}
+              {count} negocio{count !== 1 ? "s" : ""} · {totalLabel}
             </p>
           </div>
         </div>
@@ -874,10 +886,7 @@ export function KanbanBoard({
     return r;
   }
 
-  const totalOpen = openDeals.reduce((s, d) => s + (d.value ?? 0), 0);
-  const totalWon = wonDeals.reduce((s, d) => s + (d.value ?? 0), 0);
   const forecast = openDeals.reduce((s, d) => s + (d.value ?? 0) * (d.probability / 100), 0);
-  const currency = deals[0]?.currency ?? "DOP";
 
   function clearFilters() {
     setSearch(""); setFilterStage(""); setFilterAssignee("");
@@ -907,14 +916,14 @@ export function KanbanBoard({
         {/* Summary chips + forecast */}
         <div className="flex items-center gap-2 mb-3 flex-wrap">
           <span className="text-[12px] font-medium text-blue-600 bg-blue-50 rounded-full px-2.5 py-1">
-            {openDeals.length} abiertos · {fmt(totalOpen, currency)}
+            {openDeals.length} abiertos · {fmtSum(openDeals)}
           </span>
           <span className="text-[12px] font-medium text-green-700 bg-green-50 rounded-full px-2.5 py-1">
-            {wonDeals.length} ganados · {fmt(totalWon, currency)}
+            {wonDeals.length} ganados · {fmtSum(wonDeals)}
           </span>
           {forecast > 0 && (
             <span className="text-[12px] font-medium text-violet-700 bg-violet-50 rounded-full px-2.5 py-1 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3" /> Forecast · {fmt(forecast, currency)}
+              <TrendingUp className="h-3 w-3" /> Forecast · {fmtSum(openDeals, true)}
             </span>
           )}
         </div>
@@ -1040,13 +1049,12 @@ export function KanbanBoard({
             <div className="flex gap-5 px-6 pt-5 h-full min-w-max">
               {pipeline.stages.map(stage => {
                 const stageDeals = filterAndSort(openDeals.filter(d => d.stageId === stage.id));
-                const stageTotal = stageDeals.reduce((s, d) => s + (d.value ?? 0), 0);
                 const collapsed = collapsedCols.has(stage.id);
                 return (
                   <KanbanColumn
                     key={stage.id} id={stage.id}
                     label={stage.name} color={stage.color}
-                    count={stageDeals.length} totalValue={stageTotal} currency={currency}
+                    count={stageDeals.length} totalLabel={fmtSum(stageDeals)}
                     collapsed={collapsed} onCollapse={() => toggleCollapse(stage.id)}
                     onAddDeal={() => { setDefaultStageId(stage.id); setCreateOpen(true); }}
                   >
@@ -1069,8 +1077,7 @@ export function KanbanBoard({
               <KanbanColumn
                 id="WON" label="Ganado" color="#16a34a"
                 count={wonDeals.length}
-                totalValue={wonDeals.reduce((s, d) => s + (d.value ?? 0), 0)}
-                currency={currency} isWon
+                totalLabel={fmtSum(wonDeals)} isWon
                 collapsed={collapsedCols.has("WON")} onCollapse={() => toggleCollapse("WON")}
               >
                 <AnimatePresence>
@@ -1085,8 +1092,7 @@ export function KanbanBoard({
               <KanbanColumn
                 id="LOST" label="Perdido" color="#dc2626"
                 count={lostDeals.length}
-                totalValue={lostDeals.reduce((s, d) => s + (d.value ?? 0), 0)}
-                currency={currency} isLost
+                totalLabel={fmtSum(lostDeals)} isLost
                 collapsed={collapsedCols.has("LOST")} onCollapse={() => toggleCollapse("LOST")}
               >
                 <AnimatePresence>

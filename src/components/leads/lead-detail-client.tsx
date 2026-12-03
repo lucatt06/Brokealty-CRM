@@ -274,7 +274,8 @@ function Composer({ conversation }: { conversation: ExtConversation }) {
   async function handleSend() {
     if (!input.trim() || sending) return;
     setSending(true);
-    await sendMessage(conversation.id, conversation.channel as Channel, input.trim());
+    const r = await sendMessage(conversation.id, conversation.channel as Channel, input.trim());
+    if (!r.ok) window.alert(r.error);
     setInput("");
     setSending(false);
     router.refresh();

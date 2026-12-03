@@ -11,14 +11,15 @@ const run = promisify(execFile);
  * Se convierten a M4A/AAC, que reproduce cualquier navegador. Si ffmpeg falla, se devuelve el original.
  */
 export async function toPlayableAudio(buffer: Buffer, mimetype: string): Promise<{ buffer: Buffer; mimetype: string; ext: string } | null> {
-  if (!/ogg|opus/i.test(mimetype)) return null;
+  // ogg/opus (notas de WhatsApp) y webm (notas grabadas en Chrome): Safari no reproduce ninguno de los dos.
+  if (!/ogg|opus|webm/i.test(mimetype)) return null;
   let dir: string | null = null;
   try {
     // require dinámico: ffmpeg-static resuelve la ruta del binario en runtime.
     const ffmpegPath = (eval("require") as NodeRequire)("ffmpeg-static") as string | null;
     if (!ffmpegPath) return null;
     dir = await mkdtemp(path.join(tmpdir(), "voice-"));
-    const input = path.join(dir, "in.ogg");
+    const input = path.join(dir, /webm/i.test(mimetype) ? "in.webm" : "in.ogg");
     const output = path.join(dir, "out.m4a");
     await writeFile(input, buffer);
     await run(ffmpegPath, ["-y", "-i", input, "-vn", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", output], { timeout: 30_000 });

@@ -92,6 +92,16 @@ export async function sendWhatsAppCloudReply(params: { phoneNumberId: string; ac
   return sendTextMessage(phoneNumberId, accessToken, to, text);
 }
 
+/** Audio o documento por URL (Meta lo descarga). Los documentos llevan su nombre de archivo. */
+export async function sendCloudMediaMessage(phoneNumberId: string, accessToken: string, to: string, type: "audio" | "document", link: string, opts: { filename?: string; caption?: string } = {}) {
+  const media = type === "audio" ? { link } : { link, ...(opts.filename ? { filename: opts.filename } : {}), ...(opts.caption ? { caption: opts.caption } : {}) };
+  return graphFetch(`/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, type, [type]: media }),
+  }) as Promise<{ messages?: { id: string }[] }>;
+}
+
 /** Envía una imagen por URL — la URL debe ser pública, Meta la descarga desde sus servidores. */
 export async function sendImageMessage(phoneNumberId: string, accessToken: string, to: string, imageUrl: string, caption?: string) {
   return graphFetch(`/${phoneNumberId}/messages`, {

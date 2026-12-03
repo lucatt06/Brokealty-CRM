@@ -22,6 +22,13 @@ export const ACT_META: Record<string, { Icon: React.ElementType; color: string; 
   AI_ACTION:              { Icon: Bot,            color: "text-violet-600", bg: "bg-violet-50"  },
   MESSAGE_SENT:           { Icon: Send,           color: "text-blue-500",   bg: "bg-blue-50"    },
   MESSAGE_RECEIVED:       { Icon: MessageCircle,  color: "text-gray-500",   bg: "bg-gray-100"   },
+  MATCH_INVERSO:          { Icon: Star,           color: "text-violet-600", bg: "bg-violet-50"  },
+  QUOTE_ENVIADA:          { Icon: FileText,       color: "text-blue-600",   bg: "bg-blue-50"    },
+  QUOTE_ACEPTADA:         { Icon: FileText,       color: "text-green-600",  bg: "bg-green-50"   },
+  SALES_ORDER_CREATED:    { Icon: FileText,       color: "text-blue-600",   bg: "bg-blue-50"    },
+  SALES_ORDER_COMPLETED:  { Icon: FileText,       color: "text-green-600",  bg: "bg-green-50"   },
+  CONTRACT_GENERADO:      { Icon: FileText,       color: "text-blue-600",   bg: "bg-blue-50"    },
+  CONTRACT_FIRMADO:       { Icon: FileText,       color: "text-green-600",  bg: "bg-green-50"   },
 };
 
 export const ACT_TITLE: Record<string, string> = {
@@ -38,6 +45,22 @@ export const ACT_TITLE: Record<string, string> = {
   AI_ACTION:             "Acción IA",
   MESSAGE_SENT:          "Mensaje enviado",
   MESSAGE_RECEIVED:      "Mensaje recibido",
+  PROPERTY_VIEWED:       "Propiedad vista",
+  MATCH_INVERSO:         "Match Inverso",
+  QUOTE_ENVIADA:         "Cotización enviada",
+  QUOTE_ACEPTADA:        "Cotización aceptada",
+  SALES_ORDER_CREATED:   "Orden de venta creada",
+  SALES_ORDER_COMPLETED: "Orden de venta completada",
+  DDC_APROBADO:          "Debida diligencia aprobada",
+  DDC_RECHAZADO:         "Debida diligencia rechazada",
+  AUTHORIZATION_REQUESTED: "Autorización solicitada",
+  AUTHORIZATION_DECIDED: "Autorización decidida",
+  CONTRACT_GENERADO:     "Contrato generado",
+  CONTRACT_FIRMADO:      "Contrato firmado",
+  PROCEDURE_COMPLETADO:  "Trámite completado",
+  CONDUCE_SALIDA:        "Conduce de salida",
+  CONDUCE_ENTRADA:       "Conduce de entrada",
+  CONDUCE_VENCIDO:       "Conduce vencido",
 };
 
 // ── Cuerpo de la actividad según tipo ───────────────────

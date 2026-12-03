@@ -110,6 +110,22 @@ export async function sendMediaMessage(
   }) as Promise<{ key?: { id?: string; remoteJid?: string; fromMe?: boolean } }>;
 }
 
+/** Nota de voz (PTT): Evolution la convierte a opus y llega como audio grabado, no como archivo. */
+export async function sendAudioMessage(instanceName: string, remoteJid: string, audioUrl: string) {
+  return evolutionFetch(`/message/sendWhatsAppAudio/${instanceName}`, {
+    method: "POST",
+    body: JSON.stringify({ number: remoteJid, audio: audioUrl }),
+  }) as Promise<{ key?: { id?: string; remoteJid?: string; fromMe?: boolean } }>;
+}
+
+/** Documento (PDF…) con su nombre de archivo, para que el cliente lo vea como "contrato.pdf" y no como un enlace. */
+export async function sendDocumentMessage(instanceName: string, remoteJid: string, url: string, fileName: string, mimetype: string, caption?: string) {
+  return evolutionFetch(`/message/sendMedia/${instanceName}`, {
+    method: "POST",
+    body: JSON.stringify({ number: remoteJid, mediatype: "document", media: url, fileName, mimetype, ...(caption ? { caption } : {}) }),
+  }) as Promise<{ key?: { id?: string; remoteJid?: string; fromMe?: boolean } }>;
+}
+
 /**
  * Envía un mensaje simulando comportamiento humano: marca el mensaje entrante
  * como leído, muestra "escribiendo..." un tiempo proporcional al largo de la
@@ -120,8 +136,10 @@ export async function sendWhatsAppReply(params: {
   remoteJid: string;
   text: string;
   inboundMessageId?: string;
+  simulateTyping?: boolean; // el bot "escribe" antes de responder; un mensaje manual sale al instante
 }) {
-  const { instanceName, remoteJid, text, inboundMessageId } = params;
+  const { instanceName, remoteJid, text, inboundMessageId, simulateTyping = true } = params;
+  if (!simulateTyping) return sendTextMessage(instanceName, remoteJid, text);
 
   if (inboundMessageId) {
     await markMessageAsRead(instanceName, remoteJid, inboundMessageId, false).catch(() => {});

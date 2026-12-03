@@ -19,7 +19,7 @@ const GENERAL_SUGGESTIONS = [
   "Busca a un cliente por nombre",
 ];
 
-export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed, fullPage, threadId: initialThreadId = null, onThread }: {
+export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed, fullPage, threadId: initialThreadId = null, onThread, seed }: {
   leadId: string | null; // null = charla general (página "Habla con Bro")
   conversationId: string | null;
   leadName?: string;
@@ -28,6 +28,7 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
   fullPage?: boolean;
   threadId?: string | null; // charla general: conversación del historial abierta (null = nueva)
   onThread?: (id: string) => void; // se avisa cuando el primer mensaje crea la conversación
+  seed?: { id: number; text: string } | null; // pedido automático (p. ej. el botón "Sugerencia IA" del compositor)
 }) {
   const threadRef = useRef<string | null>(initialThreadId);
   // La memoria vive en el servidor (una sesión por contacto y usuario); aquí solo se muestra.
@@ -68,6 +69,15 @@ export function BroPanel({ leadId, conversationId, leadName, onUseDraft, onActed
     }, 1200);
     return () => clearInterval(timer);
   }, [busy, leadId]);
+
+  // Pedido automático: se envía una sola vez por cada seed nuevo, cuando ya cargó la historia.
+  const seedDone = useRef<number | null>(null);
+  useEffect(() => {
+    if (!seed || loading || seedDone.current === seed.id) return;
+    seedDone.current = seed.id;
+    send(seed.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed?.id, loading]);
 
   // Con la charla en marcha el panel sube a la mitad de la altura de la pantalla.
   const expanded = entries.length > 0 || queued.length > 0;

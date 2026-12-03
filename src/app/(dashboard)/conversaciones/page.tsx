@@ -44,7 +44,7 @@ export default async function ConversacionesPage() {
         },
         messages: { orderBy: { sentAt: "asc" } },
       },
-      orderBy: { lastMessageAt: "desc" },
+      orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
     }),
     prisma.pipeline.findFirst({
       where: { workspaceId },
