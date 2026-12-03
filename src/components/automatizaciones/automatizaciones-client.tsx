@@ -38,16 +38,30 @@ const ACTION_META: Record<string, { label: string; Icon: React.ElementType }> = 
   ASSIGN_USER: { label: "Asignar a agente", Icon: UserPlus },
   WAIT: { label: "Esperar", Icon: Clock },
   NOTIFY_TEAM: { label: "Notificar al equipo", Icon: Bell },
+  AI_GENERATE_MESSAGE: { label: "La IA redacta y envía un mensaje", Icon: Sparkles },
+  AI_AGENT_STEP: { label: "La IA decide y actúa", Icon: Sparkles },
 };
+
+const PRIORITY_LABEL: Record<string, string> = { BAJA: "baja", MEDIA: "media", ALTA: "alta", URGENTE: "urgente" };
+
+function describeTrigger(trigger: string, triggerConfig: unknown) {
+  const cfg = (triggerConfig ?? {}) as Record<string, unknown>;
+  const base = TRIGGER_LABEL[trigger] ?? trigger;
+  if (trigger === "INACTIVITY" && cfg.days) return `${base} (${cfg.days} días)`;
+  if (trigger === "LEAD_STAGE_CHANGED" && cfg.toStage) return `${base} a "${cfg.toStage}"`;
+  return base;
+}
 
 function describeAction(a: { type: string; config: unknown }) {
   const config = (a.config ?? {}) as Record<string, unknown>;
   switch (a.type) {
     case "SEND_MESSAGE": return `"${config.content ?? "…"}"`;
-    case "CREATE_TASK": return `${config.title ?? "…"} (${config.priority ?? "MEDIA"})`;
+    case "CREATE_TASK": return `${config.title ?? "…"} (prioridad ${PRIORITY_LABEL[String(config.priority ?? "MEDIA")] ?? config.priority})`;
     case "ADD_TAG": return `${config.tag ?? "…"}`;
-    case "CHANGE_STAGE": return `a ${config.stage ?? "…"}`;
-    case "WAIT": return `${config.hours ?? "?"} horas`;
+    case "CHANGE_STAGE": return `a "${config.stage ?? "…"}"`;
+    case "WAIT": return Number(config.hours) >= 24 && Number(config.hours) % 24 === 0 ? `${Number(config.hours) / 24} día(s)` : `${config.hours ?? "?"} horas`;
+    case "AI_GENERATE_MESSAGE":
+    case "AI_AGENT_STEP": return config.instruction ? `"${config.instruction}"` : "";
     default: return "";
   }
 }
@@ -57,13 +71,21 @@ export function AutomatizacionesClient({ workspaceId, automations }: { workspace
   const [modalOpen, setModalOpen] = useState(false);
 
   async function handleToggle(id: string, isActive: boolean) {
-    unwrap(await toggleAutomationActive(id, isActive));
-    router.refresh();
+    try {
+      unwrap(await toggleAutomationActive(id, isActive));
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : "No se pudo cambiar el estado de la automatización.");
+    }
   }
   async function handleDelete(id: string) {
     if (!confirm("¿Eliminar esta automatización?")) return;
-    unwrap(await deleteAutomation(id));
-    router.refresh();
+    try {
+      unwrap(await deleteAutomation(id));
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error && e.message ? e.message : "No se pudo eliminar la automatización.");
+    }
   }
 
   return (
@@ -103,7 +125,7 @@ export function AutomatizacionesClient({ workspaceId, automations }: { workspace
                     {a.description && <p className="text-[12px] text-muted-foreground mt-0.5">{a.description}</p>}
                     <div className="flex items-center gap-2 mt-2.5 flex-wrap text-[11.5px]">
                       <span className="flex items-center gap-1 bg-violet-50 text-violet-700 rounded-full px-2.5 py-1 font-medium">
-                        <Sparkles className="h-3 w-3" /> {TRIGGER_LABEL[a.trigger] ?? a.trigger}
+                        <Sparkles className="h-3 w-3" /> {describeTrigger(a.trigger, a.triggerConfig)}
                       </span>
                       {a.actions.map((act) => {
                         const meta = ACTION_META[act.type] ?? { label: act.type, Icon: Zap };
@@ -154,10 +176,15 @@ function AutomationBuilderModal({ workspaceId, onClose, onCreated }: { workspace
     if (!text.trim()) { setError("Describe qué quieres automatizar."); return; }
     setGenerating(true);
     setError("");
-    const result = unwrap(await proposeAutomationFromText(workspaceId, text.trim()));
-    setGenerating(false);
-    if (!result.proposal) { setError(result.error ?? "Error desconocido."); return; }
-    setProposal(result.proposal);
+    try {
+      const result = unwrap(await proposeAutomationFromText(workspaceId, text.trim()));
+      if (!result.proposal) { setError(result.error ?? "Error desconocido."); return; }
+      setProposal(result.proposal);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "No se pudo generar la automatización.");
+    } finally {
+      setGenerating(false);
+    }
   }
 
   async function handleConfirm() {
@@ -211,7 +238,7 @@ function AutomationBuilderModal({ workspaceId, onClose, onCreated }: { workspace
           <div>
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Cuándo</p>
             <span className="flex items-center gap-1.5 bg-violet-50 text-violet-700 rounded-lg px-3 py-2 text-[12.5px] font-medium w-fit">
-              <Sparkles className="h-3.5 w-3.5" /> {TRIGGER_LABEL[proposal.trigger] ?? proposal.trigger}
+              <Sparkles className="h-3.5 w-3.5" /> {describeTrigger(proposal.trigger, proposal.triggerConfig)}
             </span>
           </div>
           <div>

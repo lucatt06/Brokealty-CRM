@@ -16,7 +16,13 @@ export const assignUserAction: ActionDefinition = {
     if (!ctx.leadId) return "No hay contacto asociado.";
     const input = rawInput as { userId?: string | null };
     const userId = input.userId ? String(input.userId) : null;
-    await prisma.lead.update({ where: { id: ctx.leadId }, data: { assignedTo: userId } });
+    // El id viene de la IA o de la configuración de una automatización: nunca asignar a alguien de otro workspace.
+    if (userId) {
+      const member = await prisma.workspaceUser.findFirst({ where: { workspaceId: ctx.workspaceId, userId, isActive: true } });
+      if (!member) return "Ese usuario no pertenece a este workspace; no se asignó.";
+    }
+    const { count } = await prisma.lead.updateMany({ where: { id: ctx.leadId, workspaceId: ctx.workspaceId }, data: { assignedTo: userId } });
+    if (!count) return "Contacto no encontrado.";
     return userId ? "Lead asignado." : "Lead desasignado.";
   },
 };

@@ -1,6 +1,6 @@
 "use server";
 
-import { safeAction } from "@/lib/action-error";
+import { safeAction, UserError } from "@/lib/action-error";
 
 import { AuthError, assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import Anthropic from "@anthropic-ai/sdk";
@@ -11,8 +11,8 @@ import { getWorkspaceAiKey } from "@/lib/integrations/ai-keys";
 
 const TRIGGERS = [
   "LEAD_CREATED", "LEAD_STAGE_CHANGED", "MESSAGE_RECEIVED", "APPOINTMENT_CREATED",
-  "APPOINTMENT_REMINDER", "PROPERTY_SOLD", "TASK_DUE", "INACTIVITY", "CUSTOM",
-] as const;
+  "APPOINTMENT_REMINDER", "PROPERTY_SOLD", "TASK_DUE", "INACTIVITY",
+] as const; // CUSTOM existe en el enum pero ningún evento lo dispara: no se ofrece.
 
 const ACTION_TYPES = [
   "SEND_MESSAGE", "CREATE_TASK", "ADD_TAG", "CHANGE_STAGE", "ASSIGN_USER", "WAIT", "NOTIFY_TEAM",
@@ -65,6 +65,45 @@ const PROPOSE_TOOL: Anthropic.Tool = {
   },
 };
 
+/** Etapas, usuarios y etiquetas reales del workspace, para que la IA no invente nombres ni ids. */
+async function workspaceContextForBuilder(workspaceId: string) {
+  const [stages, members, tags] = await Promise.all([
+    prisma.pipelineStage.findMany({ where: { pipeline: { workspaceId } }, select: { name: true }, orderBy: { order: "asc" } }),
+    prisma.workspaceUser.findMany({ where: { workspaceId, isActive: true }, select: { userId: true, user: { select: { name: true } } } }),
+    prisma.tag.findMany({ where: { workspaceId }, select: { name: true }, take: 50 }),
+  ]);
+  const stageNames = Array.from(new Set(stages.map((s) => s.name)));
+  return [
+    `Etapas del pipeline (usa el nombre exacto en CHANGE_STAGE y en toStage): ${stageNames.join(", ") || "ninguna"}.`,
+    `Usuarios del equipo (usa el id exacto en ASSIGN_USER como { "userId": "..." }): ${members.map((m) => `${m.user.name} = ${m.userId}`).join("; ") || "ninguno"}.`,
+    `Etiquetas existentes (puedes crear nuevas): ${tags.map((t) => t.name).join(", ") || "ninguna"}.`,
+  ].join("\n");
+}
+
+/** Revisa que la propuesta apunte a etapas y usuarios que existen; devuelve el problema o null. */
+async function validateProposalAgainstWorkspace(workspaceId: string, proposal: AutomationProposal): Promise<string | null> {
+  const stageNames = new Set(
+    (await prisma.pipelineStage.findMany({ where: { pipeline: { workspaceId } }, select: { name: true } })).map((s) => s.name.toLowerCase())
+  );
+  const toStage = (proposal.triggerConfig ?? {}).toStage;
+  if (proposal.trigger === "LEAD_STAGE_CHANGED" && typeof toStage === "string" && toStage && !stageNames.has(toStage.toLowerCase())) {
+    return `La etapa "${toStage}" no existe en tu pipeline.`;
+  }
+  for (const a of proposal.actions) {
+    const cfg = a.config ?? {};
+    if (a.type === "CHANGE_STAGE" && !stageNames.has(String(cfg.stage ?? "").toLowerCase())) {
+      return `La etapa "${String(cfg.stage ?? "")}" no existe en tu pipeline.`;
+    }
+    if (a.type === "ASSIGN_USER" && cfg.userId) {
+      const member = await prisma.workspaceUser.count({ where: { workspaceId, userId: String(cfg.userId), isActive: true } });
+      if (!member) return "El usuario a asignar no pertenece a este workspace.";
+    }
+    if (a.type === "SEND_MESSAGE" && !String(cfg.content ?? "").trim()) return "Falta el texto del mensaje a enviar.";
+    if (a.type === "CREATE_TASK" && !String(cfg.title ?? "").trim()) return "Falta el título de la tarea a crear.";
+  }
+  return null;
+}
+
 async function proposeAutomationFromText__impl(workspaceId: string, text: string): Promise<
   { proposal: AutomationProposal; error?: undefined } | { proposal?: undefined; error: string }
 > {
@@ -85,7 +124,8 @@ async function proposeAutomationFromText__impl(workspaceId: string, text: string
       system:
         "Eres el constructor de automatizaciones de un CRM para inmobiliarias. " +
         "Convierte la descripción en texto libre del usuario en una automatización estructurada usando SIEMPRE la tool propose_automation. " +
-        "Si el usuario no especifica un canal de mensaje, usa WHATSAPP_PERSONAL. Sé conservador: solo incluye acciones que el usuario pidió explícita o implícitamente.",
+        "Si el usuario no especifica un canal de mensaje, usa WHATSAPP_PERSONAL. Sé conservador: solo incluye acciones que el usuario pidió explícita o implícitamente. " +
+        "Escribe nombre, descripción y mensajes en español.\n\n" + (await workspaceContextForBuilder(workspaceId)),
       tools: [PROPOSE_TOOL],
       tool_choice: { type: "tool", name: "propose_automation" },
       messages: [{ role: "user", content: trimmed }],
@@ -96,8 +136,6 @@ async function proposeAutomationFromText__impl(workspaceId: string, text: string
 
     return { proposal: toolUse.input as AutomationProposal };
   } catch (e) {
-  const ctx = await requireAdminCtx();
-  assertWorkspace(ctx, workspaceId);
     const msg = e instanceof Error ? e.message : "Error desconocido";
     return { error: `No se pudo contactar al modelo: ${msg}` };
   }
@@ -111,6 +149,8 @@ async function createAutomationFromProposal__impl(workspaceId: string, proposal:
   for (const a of proposal.actions) {
     if (!(ACTION_TYPES as readonly string[]).includes(a.type)) throw new AuthError("Tipo de acción no válido.");
   }
+  const problem = await validateProposalAgainstWorkspace(workspaceId, proposal);
+  if (problem) throw new UserError(problem);
   await prisma.automation.create({
     data: {
       workspaceId,
