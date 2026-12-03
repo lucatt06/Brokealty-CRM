@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { switchActiveWorkspace, createTenant, duplicateTenant, setTenantActive, deleteTenant, updateTenantPlan } from "@/app/actions/workspaces";
+import { unwrap } from "@/lib/action-result";
 
 type WorkspaceInfo = { id: string; name: string; slug: string; logoUrl: string | null };
 type WorkspaceListItem = WorkspaceInfo & { isActive: boolean; plan: string };
@@ -29,7 +30,7 @@ export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
   async function handleSwitch(id: string) {
     if (id === workspace.id) { setOpen(false); return; }
     setSwitching(true);
-    await switchActiveWorkspace(id);
+    unwrap(await switchActiveWorkspace(id));
     setOpen(false);
     setSwitching(false);
     router.refresh();
@@ -143,7 +144,7 @@ function CreateTenantModal({ onClose, onCreated }: { onClose: () => void; onCrea
     setSaving(true);
     setError("");
     try {
-      await createTenant(name.trim());
+      unwrap(await createTenant(name.trim()));
       onCreated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo crear el tenant.");
@@ -189,7 +190,7 @@ function DuplicateTenantModal({ source, onClose, onDuplicated }: { source: Works
     setSaving(true);
     setError("");
     try {
-      await duplicateTenant(source.id, name.trim());
+      unwrap(await duplicateTenant(source.id, name.trim()));
       onDuplicated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo duplicar el tenant.");
@@ -331,7 +332,7 @@ function DeleteTenantModal({ tenant, onClose, onDeleted }: { tenant: WorkspaceLi
     setSaving(true);
     setError("");
     try {
-      await deleteTenant(tenant.id, confirmText.trim());
+      unwrap(await deleteTenant(tenant.id, confirmText.trim()));
       onDeleted();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo eliminar el tenant.");

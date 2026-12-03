@@ -41,6 +41,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ActivityTimeline, ACT_META } from "@/components/shared/activity-timeline";
 import { useUnreadConversationsBadge } from "@/components/layout/unread-badge-context";
+import { unwrap } from "@/lib/action-result";
 
 // ── Types ──────────────────────────────────────────────
 // Exportados: la página de detalle de Lead (lead-detail-client.tsx) reutiliza estos
@@ -201,7 +202,7 @@ function DealTrack({ deal, stages, index }: { deal: Deal; stages: Stage[]; index
 
   async function moveStage(stageId: string) {
     setPending(stageId);
-    await updateDealStage(deal.id, stageId);
+    unwrap(await updateDealStage(deal.id, stageId));
     router.refresh();
     setPending(null);
   }
@@ -212,12 +213,14 @@ function DealTrack({ deal, stages, index }: { deal: Deal; stages: Stage[]; index
     try {
       if (next === "WON") {
         // Ganar un negocio pasa por la Orden de Venta (debida diligencia, autorización, comisión).
-        const result = await closeDeal(deal.id, "WON");
+        const result = unwrap(await closeDeal(deal.id, "WON"));
         if (result.salesOrderId) { router.push(`/ordenes-venta/${result.salesOrderId}`); return; }
       } else {
-        await updateDealStatus(deal.id, next as "OPEN" | "LOST");
+        unwrap(await updateDealStatus(deal.id, next as "OPEN" | "LOST"));
       }
       router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
     } finally {
       setPending(null);
     }
@@ -1647,7 +1650,7 @@ function CreateDealModal({ workspaceId, leadId, leadName, pipelineId, stages, pr
   async function handleCreate() {
     if (!stageId) return;
     setSaving(true);
-    await createDeal(workspaceId, pipelineId, leadId, stageId, value ? parseFloat(value) : null, currency, propertyId || undefined);
+    unwrap(await createDeal(workspaceId, pipelineId, leadId, stageId, value ? parseFloat(value) : null, currency, propertyId || undefined));
     setSaving(false);
     onCreated();
   }
@@ -2033,14 +2036,14 @@ export function PagosTab({ deals, workspaceId }: { deals: Deal[]; workspaceId: s
     const amount = Number(form.amount);
     if (!amount || amount <= 0) return;
     setPending(true);
-    await registerPayment(workspaceId, dealId, amount, form.currency, form.method as "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "CHEQUE" | "FINANCIAMIENTO" | "OTRO", form.paidAt, form.note || undefined);
+    unwrap(await registerPayment(workspaceId, dealId, amount, form.currency, form.method as "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "CHEQUE" | "FINANCIAMIENTO" | "OTRO", form.paidAt, form.note || undefined));
     router.refresh();
     setFormFor(null);
     setPending(false);
   }
 
   async function handleDeletePayment(id: string) {
-    await deletePayment(id);
+    unwrap(await deletePayment(id));
     router.refresh();
   }
 

@@ -14,6 +14,7 @@ import {
 } from "@/app/actions/integrations";
 import { completeWhatsAppCloudSignup, removeWhatsAppCloudConfig } from "@/app/actions/whatsapp-cloud-oauth";
 import { ModalShell } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 type FbLoginResponse = { authResponse?: { code?: string } };
 declare global {
@@ -68,7 +69,7 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
   async function handleConnectWhatsApp() {
     setConnecting(true);
     try {
-      const result = await connectWhatsAppEvolution(workspaceId);
+      const result = unwrap(await connectWhatsAppEvolution(workspaceId));
       setQrModal({ base64: result.qrBase64, pairingCode: result.pairingCode });
       pollUntilConnected();
     } catch (e) {
@@ -83,7 +84,7 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
     let attempts = 0;
     const interval = setInterval(async () => {
       attempts++;
-      const status = await getWhatsAppStatus(workspaceId);
+      const status = unwrap(await getWhatsAppStatus(workspaceId));
       if (status.connected || attempts > 30) {
         clearInterval(interval);
         setPolling(false);
@@ -97,25 +98,25 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
 
   async function handleDisconnectWhatsApp() {
     if (!confirm("¿Desconectar WhatsApp? Tendrás que escanear el QR de nuevo para reconectar.")) return;
-    await disconnectWhatsAppEvolution(workspaceId);
+    unwrap(await disconnectWhatsAppEvolution(workspaceId));
     router.refresh();
   }
 
   async function handleDisconnectResend() {
     if (!confirm("¿Desconectar Email? Se dejarán de enviar correos hasta que lo vuelvas a conectar.")) return;
-    await removeResendConfig(workspaceId);
+    unwrap(await removeResendConfig(workspaceId));
     router.refresh();
   }
 
   async function handleDisconnectGoogleCalendar() {
     if (!confirm("¿Desconectar Google Calendar? Tus citas nuevas dejarán de sincronizarse hasta que lo vuelvas a conectar.")) return;
-    await removeGoogleCalendarConfig(workspaceId);
+    unwrap(await removeGoogleCalendarConfig(workspaceId));
     router.refresh();
   }
 
   async function handleDisconnectWhatsAppCloud() {
     if (!confirm("¿Desconectar WhatsApp? Se dejarán de recibir y responder mensajes por este canal hasta que lo vuelvas a conectar.")) return;
-    await removeWhatsAppCloudConfig(workspaceId);
+    unwrap(await removeWhatsAppCloudConfig(workspaceId));
     router.refresh();
   }
 
@@ -248,7 +249,7 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
                       {row?.maskedValue ? "Actualizar" : "Agregar key"}
                     </button>
                     {row?.maskedValue && (
-                      <button onClick={async () => { await removeAiApiKey(workspaceId, p.type); router.refresh(); }}
+                      <button onClick={async () => { unwrap(await removeAiApiKey(workspaceId, p.type)); router.refresh(); }}
                         className="text-[12.5px] font-medium text-red-500 hover:bg-red-50 rounded-md px-2.5 py-1.5 transition-colors">
                         Quitar
                       </button>
@@ -270,14 +271,14 @@ export function IntegracionesClient({ workspaceId, integrations }: { workspaceId
             label={AI_PROVIDERS.find((p) => p.type === keyModal)!.label}
             placeholder={AI_PROVIDERS.find((p) => p.type === keyModal)!.placeholder}
             onClose={() => setKeyModal(null)}
-            onSave={async (key) => { await saveAiApiKey(workspaceId, keyModal, key); setKeyModal(null); router.refresh(); }}
+            onSave={async (key) => { unwrap(await saveAiApiKey(workspaceId, keyModal, key)); setKeyModal(null); router.refresh(); }}
           />
         )}
         {resendModal && (
           <ResendModal
             initialFromEmail={byType.get("RESEND")?.fromEmail ?? ""}
             onClose={() => setResendModal(false)}
-            onSave={async (apiKey, fromEmail) => { await saveResendConfig(workspaceId, apiKey, fromEmail); setResendModal(false); router.refresh(); }}
+            onSave={async (apiKey, fromEmail) => { unwrap(await saveResendConfig(workspaceId, apiKey, fromEmail)); setResendModal(false); router.refresh(); }}
           />
         )}
       </AnimatePresence>
@@ -446,7 +447,7 @@ function WhatsAppCloudConnectButton({ workspaceId, onConnected }: { workspaceId:
       return; // El usuario cerró el popup o no completó el flujo — no es un error a mostrar.
     }
     try {
-      await completeWhatsAppCloudSignup(workspaceId, { code, phoneNumberId, wabaId });
+      unwrap(await completeWhatsAppCloudSignup(workspaceId, { code, phoneNumberId, wabaId }));
       onConnected();
     } catch (e) {
       alert(e instanceof Error ? e.message : "No se pudo conectar WhatsApp.");

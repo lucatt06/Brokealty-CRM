@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
@@ -7,7 +9,7 @@ import { getActiveWorkspace } from "@/lib/auth/active-workspace";
 async function requireAdmin() {
   const ctx = await getActiveWorkspace();
   if (!ctx || (ctx.role !== "ADMIN" && !ctx.isSuperAdmin)) {
-    throw new Error("Solo un Administrador puede editar la página web.");
+    throw new UserError("Solo un Administrador puede editar la página web.");
   }
   return ctx;
 }
@@ -27,10 +29,10 @@ type WebsiteConfigInput = {
   metaDescription?: string | null;
 };
 
-export async function updateWebsiteConfig(workspaceId: string, data: WebsiteConfigInput) {
+async function updateWebsiteConfig__impl(workspaceId: string, data: WebsiteConfigInput) {
   const ctx = await requireAdmin();
   if (ctx.workspace.id !== workspaceId && !ctx.isSuperAdmin) {
-    throw new Error("No tienes acceso a este workspace.");
+    throw new UserError("No tienes acceso a este workspace.");
   }
 
   await prisma.websiteConfig.upsert({
@@ -41,3 +43,6 @@ export async function updateWebsiteConfig(workspaceId: string, data: WebsiteConf
 
   revalidatePath("/configuracion");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function updateWebsiteConfig(...args: Parameters<typeof updateWebsiteConfig__impl>) { return safeAction(() => updateWebsiteConfig__impl(...args)); }

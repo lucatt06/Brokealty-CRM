@@ -8,6 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { createKnowledgeBase, deleteKnowledgeBase } from "@/app/actions/knowledge-base";
+import { unwrap } from "@/lib/action-result";
 
 export type KnowledgeBaseSummary = { id: string; name: string; itemsCount: number; createdAt: string; updatedAt: string };
 
@@ -42,14 +43,14 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
 
   async function handleCreate() {
     setCreating(true);
-    const kb = await createKnowledgeBase(workspaceId, `Knowledge base ${bases.length + 1}`);
+    const kb = unwrap(await createKnowledgeBase(workspaceId, `Knowledge base ${bases.length + 1}`));
     router.push(`/agentes/knowledge-base/${kb.id}`);
   }
 
   async function handleDelete(id: string) {
     if (!confirm("¿Eliminar esta base de conocimiento? Se quitará de todos los agentes que la usen.")) return;
     setDeletingId(id);
-    await deleteKnowledgeBase(id);
+    unwrap(await deleteKnowledgeBase(id));
     router.refresh();
     setDeletingId(null);
   }

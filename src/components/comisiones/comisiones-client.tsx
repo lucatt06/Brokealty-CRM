@@ -9,6 +9,7 @@ import {
   approveCommission, rejectCommission, markCommissionPaid,
   createCommissionRule, updateCommissionRule, toggleCommissionRuleActive, deleteCommissionRule,
 } from "@/app/actions/commissions";
+import { unwrap } from "@/lib/action-result";
 
 type CommissionStatus = "PENDING" | "APPROVED" | "REJECTED" | "PAID";
 type CalcType = "PERCENT_OF_VALUE" | "FIXED_AMOUNT";
@@ -71,11 +72,16 @@ export function ComisionesClient({
 
   const sum = (list: Commission[]) => list.reduce((s, c) => s + c.amount, 0);
 
-  async function run(id: string, fn: () => Promise<void>) {
+  async function run(id: string, fn: () => Promise<unknown>) {
     setPending(id);
-    await fn();
-    router.refresh();
-    setPending(null);
+    try {
+      unwrap(await fn());
+      router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.");
+    } finally {
+      setPending(null);
+    }
   }
 
   async function handleReject(id: string) {
@@ -249,20 +255,20 @@ function RulesTab({ workspaceId, rules }: { workspaceId: string; rules: Commissi
       percent: form.calcType !== "FIXED_AMOUNT" ? Number(form.percent) || null : null,
       fixedAmount: form.calcType === "FIXED_AMOUNT" ? Number(form.fixedAmount) || null : null,
     };
-    if (editingId) await updateCommissionRule(editingId, data);
-    else await createCommissionRule(workspaceId, data);
+    if (editingId) unwrap(await updateCommissionRule(editingId, data));
+    else unwrap(await createCommissionRule(workspaceId, data));
     router.refresh();
     setShowForm(false);
     setPending(false);
   }
 
   async function handleToggle(id: string, isActive: boolean) {
-    await toggleCommissionRuleActive(id, isActive);
+    unwrap(await toggleCommissionRuleActive(id, isActive));
     router.refresh();
   }
 
   async function handleDelete(id: string) {
-    await deleteCommissionRule(id);
+    unwrap(await deleteCommissionRule(id));
     router.refresh();
   }
 

@@ -19,6 +19,7 @@ import {
 } from "@/app/actions/sales-authorizations";
 import { ModalShell, FieldLabel } from "@/components/agentes/action-modals";
 import type { AuthorizationTrigger } from "@prisma/client";
+import { unwrap } from "@/lib/action-result";
 
 type WorkspaceInfo = {
   id: string; name: string; logoUrl: string | null; currency: string; timezone: string;
@@ -105,10 +106,10 @@ function GeneralTab({ workspace }: { workspace: WorkspaceInfo }) {
   async function handleSave() {
     setSaving(true);
     setSaved(false);
-    await updateWorkspaceGeneral(workspace.id, {
+    unwrap(await updateWorkspaceGeneral(workspace.id, {
       name: name.trim(), logoUrl: logoUrl.trim() || null, currency, timezone,
       whatsappNumber: whatsappNumber.trim() || null, facebookPageId: facebookPageId.trim() || null, instagramHandle: instagramHandle.trim() || null,
-    });
+    }));
     setSaving(false);
     setSaved(true);
     router.refresh();
@@ -184,7 +185,7 @@ function PerfilTab({ currentUser }: { currentUser: CurrentUser }) {
     if (!currentUser) return;
     setSaving(true);
     setSaved(false);
-    await updateMyProfile(currentUser.id, { name: name.trim(), phone: phone.trim() || null, avatarUrl: avatarUrl.trim() || null });
+    unwrap(await updateMyProfile(currentUser.id, { name: name.trim(), phone: phone.trim() || null, avatarUrl: avatarUrl.trim() || null }));
     setSaving(false);
     setSaved(true);
     router.refresh();
@@ -238,12 +239,12 @@ function EquipoTab({ workspaceId, members, canManage }: { workspaceId: string; m
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   async function handleRoleChange(memberId: string, role: "ADMIN" | "AGENTE") {
-    await updateMemberRole(memberId, role);
+    unwrap(await updateMemberRole(memberId, role));
     setOpenMenuId(null);
     router.refresh();
   }
   async function handleToggleActive(memberId: string, isActive: boolean) {
-    await toggleMemberActive(memberId, isActive);
+    unwrap(await toggleMemberActive(memberId, isActive));
     setOpenMenuId(null);
     router.refresh();
   }
@@ -314,7 +315,7 @@ function InviteModal({ workspaceId, onClose, onInvited }: { workspaceId: string;
     setSaving(true);
     setError("");
     try {
-      await inviteTeamMember(workspaceId, email.trim(), name.trim(), role);
+      unwrap(await inviteTeamMember(workspaceId, email.trim(), name.trim(), role));
       onInvited();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo invitar al usuario.");
@@ -390,7 +391,7 @@ function ContratosTab({ workspaceId, templates, rules }: { workspaceId: string; 
               </div>
               {!t.isActive && <span className="text-[10.5px] text-gray-400">Inactiva</span>}
               <button onClick={() => setTemplateModal(t)} className="text-[11.5px] text-primary hover:underline">Editar</button>
-              <button onClick={() => toggleContractTemplateActive(t.id, !t.isActive).then(() => router.refresh())} className="text-[11.5px] text-muted-foreground hover:underline">{t.isActive ? "Desactivar" : "Activar"}</button>
+              <button onClick={() => toggleContractTemplateActive(t.id, !t.isActive).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción."))} className="text-[11.5px] text-muted-foreground hover:underline">{t.isActive ? "Desactivar" : "Activar"}</button>
             </div>
           ))}
           {templates.length === 0 && <p className="text-[12px] text-muted-foreground py-2">Sin plantillas todavía.</p>}
@@ -418,8 +419,8 @@ function ContratosTab({ workspaceId, templates, rules }: { workspaceId: string; 
               </div>
               {!r.isActive && <span className="text-[10.5px] text-gray-400">Inactiva</span>}
               <button onClick={() => setRuleModal(r)} className="text-[11.5px] text-primary hover:underline">Editar</button>
-              <button onClick={() => toggleAuthorizationRuleActive(r.id, !r.isActive).then(() => router.refresh())} className="text-[11.5px] text-muted-foreground hover:underline">{r.isActive ? "Desactivar" : "Activar"}</button>
-              <button onClick={() => { if (confirm(`¿Eliminar la regla "${r.name}"?`)) deleteAuthorizationRule(r.id).then(() => router.refresh()); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+              <button onClick={() => toggleAuthorizationRuleActive(r.id, !r.isActive).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción."))} className="text-[11.5px] text-muted-foreground hover:underline">{r.isActive ? "Desactivar" : "Activar"}</button>
+              <button onClick={() => { if (confirm(`¿Eliminar la regla "${r.name}"?`)) deleteAuthorizationRule(r.id).then(unwrap).then(() => router.refresh()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.")); }} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
           {rules.length === 0 && <p className="text-[12px] text-muted-foreground py-2">Sin reglas configuradas — ninguna venta requiere autorización hoy.</p>}
@@ -447,8 +448,8 @@ function TemplateModal({ workspaceId, template, onClose, onSaved }: { workspaceI
   async function handleSave() {
     if (!name.trim() || !bodyTemplate.trim()) return;
     setSaving(true);
-    if (template) await updateContractTemplate(template.id, { name, documentType, bodyTemplate });
-    else await createContractTemplate(workspaceId, { name, documentType, bodyTemplate });
+    if (template) unwrap(await updateContractTemplate(template.id, { name, documentType, bodyTemplate }));
+    else unwrap(await createContractTemplate(workspaceId, { name, documentType, bodyTemplate }));
     setSaving(false); onSaved();
   }
 
@@ -495,8 +496,8 @@ function RuleModal({ workspaceId, rule, onClose, onSaved }: { workspaceId: strin
       discountPercentThreshold: discountPercentThreshold ? Number(discountPercentThreshold) : null,
       amountThreshold: amountThreshold ? Number(amountThreshold) : null,
     };
-    if (rule) await updateAuthorizationRule(rule.id, data);
-    else await createAuthorizationRule(workspaceId, data);
+    if (rule) unwrap(await updateAuthorizationRule(rule.id, data));
+    else unwrap(await createAuthorizationRule(workspaceId, data));
     setSaving(false); onSaved();
   }
 

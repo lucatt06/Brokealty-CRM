@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -9,7 +11,7 @@ import type { IdDocumentType, RiskLevel } from "@prisma/client";
 async function requireAdmin() {
   const ctx = await getActiveWorkspace();
   if (!ctx || (ctx.role !== "ADMIN" && !ctx.isSuperAdmin)) {
-    throw new Error("Solo un Administrador puede aprobar o rechazar una Debida Diligencia.");
+    throw new UserError("Solo un Administrador puede aprobar o rechazar una Debida Diligencia.");
   }
   return ctx;
 }
@@ -88,7 +90,7 @@ export async function createOrUpdateDdc(ddcId: string | null, leadId: string, wo
   revalidatePath(`/leads/${leadId}`);
 }
 
-export async function approveDdc(ddcId: string, notes?: string) {
+async function approveDdc__impl(ddcId: string, notes?: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("ddc", ddcId, ctx0.workspace.id);
   const ctx = await requireAdmin();
@@ -103,10 +105,10 @@ export async function approveDdc(ddcId: string, notes?: string) {
   revalidatePath(`/leads/${ddc.leadId}`);
 }
 
-export async function rejectDdc(ddcId: string, reason: string) {
+async function rejectDdc__impl(ddcId: string, reason: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("ddc", ddcId, ctx0.workspace.id);
-  if (!reason.trim()) throw new Error("Rechazar una Debida Diligencia requiere un motivo.");
+  if (!reason.trim()) throw new UserError("Rechazar una Debida Diligencia requiere un motivo.");
   const ctx = await requireAdmin();
   const ddc = await prisma.customerDueDiligence.update({
     where: { id: ddcId },
@@ -118,3 +120,7 @@ export async function rejectDdc(ddcId: string, reason: string) {
   });
   revalidatePath(`/leads/${ddc.leadId}`);
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function approveDdc(...args: Parameters<typeof approveDdc__impl>) { return safeAction(() => approveDdc__impl(...args)); }
+export async function rejectDdc(...args: Parameters<typeof rejectDdc__impl>) { return safeAction(() => rejectDdc__impl(...args)); }

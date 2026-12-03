@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -15,16 +17,16 @@ type CreateOperationDocumentMeta = {
   leadId?: string;
 };
 
-export async function createOperationDocument(formData: FormData, meta: CreateOperationDocumentMeta) {
+async function createOperationDocument__impl(formData: FormData, meta: CreateOperationDocumentMeta) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) throw new Error("Sesión no válida.");
+  if (!ctx) throw new UserError("Sesión no válida.");
   assertWorkspace(ctx, meta.workspaceId);
   await assertOwns("salesOrder", meta.salesOrderId, ctx.workspace.id);
   await assertOwns("lead", meta.leadId, ctx.workspace.id);
 
   const file = formData.get("file");
   const result = await uploadOperationDocumentFile(formData);
-  if (result.error) throw new Error(result.error);
+  if (result.error) throw new UserError(result.error);
 
   await prisma.operationDocument.create({
     data: {
@@ -46,3 +48,6 @@ export async function deleteOperationDocument(id: string) {
   if (doc.salesOrderId) revalidatePath(`/ordenes-venta/${doc.salesOrderId}`);
   revalidatePath("/documentos");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createOperationDocument(...args: Parameters<typeof createOperationDocument__impl>) { return safeAction(() => createOperationDocument__impl(...args)); }

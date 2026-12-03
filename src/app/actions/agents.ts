@@ -1,5 +1,7 @@
 "use server";
 
+import { safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -7,7 +9,7 @@ import { revalidatePath } from "next/cache";
 type AiAgentStatus = "OFF" | "SUGGESTIVE" | "AUTO_PILOT";
 type AgentChannel = "SMS" | "INSTAGRAM" | "FACEBOOK" | "CHAT_WIDGET" | "LIVE_CHAT" | "WHATSAPP";
 
-export async function createAgent(workspaceId: string, name: string) {
+async function createAgent__impl(workspaceId: string, name: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const count = await prisma.aIAgent.count({ where: { workspaceId } });
@@ -22,7 +24,7 @@ export async function createAgent(workspaceId: string, name: string) {
   return agent;
 }
 
-export async function updateAgentSettings(id: string, data: {
+async function updateAgentSettings__impl(id: string, data: {
   name: string;
   status: AiAgentStatus;
   channels: AgentChannel[];
@@ -56,7 +58,7 @@ export async function updateAgentSettings(id: string, data: {
   revalidatePath("/agentes");
 }
 
-export async function updateAgentGoals(id: string, data: {
+async function updateAgentGoals__impl(id: string, data: {
   model: string;
   personality?: string | null;
   goal?: string | null;
@@ -78,7 +80,7 @@ export async function updateAgentGoals(id: string, data: {
   revalidatePath("/agentes");
 }
 
-export async function setPrimaryAgent(id: string, workspaceId: string) {
+async function setPrimaryAgent__impl(id: string, workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   await assertOwns("agent", id, workspaceId);
@@ -89,14 +91,14 @@ export async function setPrimaryAgent(id: string, workspaceId: string) {
   revalidatePath("/agentes");
 }
 
-export async function updateAgentStatus(id: string, status: AiAgentStatus) {
+async function updateAgentStatus__impl(id: string, status: AiAgentStatus) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", id, ctx.workspace.id);
   await prisma.aIAgent.update({ where: { id }, data: { status } });
   revalidatePath("/agentes");
 }
 
-export async function duplicateAgent(id: string) {
+async function duplicateAgent__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", id, ctx.workspace.id);
   const original = await prisma.aIAgent.findUnique({ where: { id } });
@@ -126,9 +128,18 @@ export async function duplicateAgent(id: string) {
   return clone;
 }
 
-export async function deleteAgent(id: string) {
+async function deleteAgent__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", id, ctx.workspace.id);
   await prisma.aIAgent.delete({ where: { id } });
   revalidatePath("/agentes");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createAgent(...args: Parameters<typeof createAgent__impl>) { return safeAction(() => createAgent__impl(...args)); }
+export async function updateAgentSettings(...args: Parameters<typeof updateAgentSettings__impl>) { return safeAction(() => updateAgentSettings__impl(...args)); }
+export async function updateAgentGoals(...args: Parameters<typeof updateAgentGoals__impl>) { return safeAction(() => updateAgentGoals__impl(...args)); }
+export async function setPrimaryAgent(...args: Parameters<typeof setPrimaryAgent__impl>) { return safeAction(() => setPrimaryAgent__impl(...args)); }
+export async function updateAgentStatus(...args: Parameters<typeof updateAgentStatus__impl>) { return safeAction(() => updateAgentStatus__impl(...args)); }
+export async function duplicateAgent(...args: Parameters<typeof duplicateAgent__impl>) { return safeAction(() => duplicateAgent__impl(...args)); }
+export async function deleteAgent(...args: Parameters<typeof deleteAgent__impl>) { return safeAction(() => deleteAgent__impl(...args)); }

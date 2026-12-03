@@ -26,6 +26,7 @@ import {
   BotTransferModal, AutoFollowupModal, ToolKitModal, ModalShell, FieldLabel, FieldHint, TextInput, Toggle as ModalToggle,
   type WUser, type WTag, type WWorkflow, type OtherAgent,
 } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 // ── Types ─────────────────────────────────────────────────
 type AiAgentStatus = "OFF" | "SUGGESTIVE" | "AUTO_PILOT";
@@ -101,19 +102,19 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
 
   async function handleSetPrimary() {
     setSettingPrimary(true);
-    await setPrimaryAgent(agent.id, agent.workspaceId);
+    unwrap(await setPrimaryAgent(agent.id, agent.workspaceId));
     router.refresh();
     setSettingPrimary(false);
   }
 
   async function handleSave() {
     setSaving(true);
-    await updateAgentSettings(agent.id, {
+    unwrap(await updateAgentSettings(agent.id, {
       name, status, channels, businessName,
       waitTimeValue, waitTimeUnit,
       respondToImages, respondToVoiceNotes, respondToPdfs,
       sleepOnManualMessage, sleepOnWorkflowMessage,
-    });
+    }));
     router.refresh();
     setSaving(false);
     onSaved();
@@ -270,7 +271,7 @@ function KnowledgeBaseModal({ workspaceId, knowledgeBases, assignedIds, onClose,
 
   async function handleCreate() {
     setCreating(true);
-    const kb = await createKnowledgeBase(workspaceId, `Knowledge base ${knowledgeBases.length + 1}`);
+    const kb = unwrap(await createKnowledgeBase(workspaceId, `Knowledge base ${knowledgeBases.length + 1}`));
     router.push(`/agentes/knowledge-base/${kb.id}`);
   }
 
@@ -370,10 +371,10 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
 
   async function handleSave() {
     setSaving(true);
-    await updateAgentGoals(agent.id, { model, personality: prompt, goal: null, additionalInfo: null, actions });
-    await updateConversationSummary(agent.id, summaryEnabled, {
+    unwrap(await updateAgentGoals(agent.id, { model, personality: prompt, goal: null, additionalInfo: null, actions }));
+    unwrap(await updateConversationSummary(agent.id, summaryEnabled, {
       inactivityValue, inactivityUnit, minMessages, triggerWorkflow: triggerWorkflowOnSummary, saveToCustomField, emailNotification,
-    });
+    }));
     router.refresh();
     setSaving(false);
   }
@@ -383,14 +384,14 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
   }
 
   async function handleModalSave(key: string, config: Record<string, unknown>) {
-    await saveActionConfig(agent.id, key, config);
+    unwrap(await saveActionConfig(agent.id, key, config));
     setActionsConfig((prev) => ({ ...prev, [key]: config }));
     setActions((prev) => (prev.includes(key) ? prev : [...prev, key]));
     router.refresh();
     setOpenModal(null);
   }
   async function handleRemoveAppointment() {
-    await removeActionConfig(agent.id, "APPOINTMENT_BOOKING");
+    unwrap(await removeActionConfig(agent.id, "APPOINTMENT_BOOKING"));
     setActionsConfig((prev) => { const next = { ...prev }; delete next.APPOINTMENT_BOOKING; return next; });
     setActions((prev) => prev.filter((x) => x !== "APPOINTMENT_BOOKING"));
     router.refresh();
@@ -400,23 +401,23 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
   async function handleToggleTool(toolId: string) {
     const next = assignedToolIds.includes(toolId) ? assignedToolIds.filter((t) => t !== toolId) : [...assignedToolIds, toolId];
     setAssignedToolIds(next);
-    await setAssignedTools(agent.id, next);
+    unwrap(await setAssignedTools(agent.id, next));
     router.refresh();
   }
   async function handleCreateCustomTool(data: { name: string; description: string; category: string; examplePrompt?: string }) {
-    await createCustomTool(agent.workspaceId, data as Parameters<typeof createCustomTool>[1]);
+    unwrap(await createCustomTool(agent.workspaceId, data as Parameters<typeof createCustomTool>[1]));
     router.refresh();
   }
   async function handleDeleteCustomTool(toolId: string) {
     setAssignedToolIds((prev) => prev.filter((t) => t !== toolId));
-    await deleteCustomTool(toolId);
+    unwrap(await deleteCustomTool(toolId));
     router.refresh();
   }
 
   async function handleToggleKnowledgeBase(id: string) {
     const next = knowledgeBaseIds.includes(id) ? knowledgeBaseIds.filter((k) => k !== id) : [...knowledgeBaseIds, id];
     setKnowledgeBaseIds(next);
-    await setAgentKnowledgeBases(agent.id, next);
+    unwrap(await setAgentKnowledgeBases(agent.id, next));
     router.refresh();
   }
 
@@ -441,7 +442,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
     const nextHistory = [...chatHistory, { role: "user" as const, content: displayMsg }];
     setChatHistory(nextHistory);
     setChatBusy(true);
-    const result = await testAgentChat(agent.id, chatHistory, msg || `(archivo adjunto: ${chatAttachment?.name})`, chatAttachment ? { url: chatAttachment.url, kind: chatAttachment.kind } : null);
+    const result = unwrap(await testAgentChat(agent.id, chatHistory, msg || `(archivo adjunto: ${chatAttachment?.name})`, chatAttachment ? { url: chatAttachment.url, kind: chatAttachment.kind } : null));
     setChatAttachment(null);
     setChatBusy(false);
     if (!result.reply) { setChatError(result.error ?? "Error desconocido."); return; }
@@ -470,7 +471,7 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
         const uploadResult = await uploadVoiceNote(fd);
         if (!uploadResult.url) { setChatError(uploadResult.error ?? "Error desconocido."); setChatBusy(false); return; }
         const { transcribeVoiceNote } = await import("@/app/actions/ai-chat");
-        const transcript = await transcribeVoiceNote(uploadResult.url);
+        const transcript = unwrap(await transcribeVoiceNote(uploadResult.url));
         setChatBusy(false);
         if (!transcript.text) { setChatError(transcript.error ?? "Error desconocido."); return; }
         setChatInput(transcript.text);

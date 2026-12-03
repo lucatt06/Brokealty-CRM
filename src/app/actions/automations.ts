@@ -1,5 +1,7 @@
 "use server";
 
+import { safeAction } from "@/lib/action-error";
+
 import { AuthError, assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import Anthropic from "@anthropic-ai/sdk";
 import { Prisma } from "@prisma/client";
@@ -63,7 +65,7 @@ const PROPOSE_TOOL: Anthropic.Tool = {
   },
 };
 
-export async function proposeAutomationFromText(workspaceId: string, text: string): Promise<
+async function proposeAutomationFromText__impl(workspaceId: string, text: string): Promise<
   { proposal: AutomationProposal; error?: undefined } | { proposal?: undefined; error: string }
 > {
   const ctx = await requireAdminCtx();
@@ -101,7 +103,7 @@ export async function proposeAutomationFromText(workspaceId: string, text: strin
   }
 }
 
-export async function createAutomationFromProposal(workspaceId: string, proposal: AutomationProposal) {
+async function createAutomationFromProposal__impl(workspaceId: string, proposal: AutomationProposal) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   if (!(TRIGGERS as readonly string[]).includes(proposal.trigger)) throw new AuthError("Disparador no válido.");
@@ -125,7 +127,7 @@ export async function createAutomationFromProposal(workspaceId: string, proposal
   revalidatePath("/automatizaciones");
 }
 
-export async function listAutomations(workspaceId: string) {
+async function listAutomations__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const rows = await prisma.automation.findMany({
@@ -136,16 +138,23 @@ export async function listAutomations(workspaceId: string) {
   return rows.map((a) => ({ ...a, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString() }));
 }
 
-export async function toggleAutomationActive(id: string, isActive: boolean) {
+async function toggleAutomationActive__impl(id: string, isActive: boolean) {
   const ctx = await requireAdminCtx();
   await assertOwns("automation", id, ctx.workspace.id);
   await prisma.automation.update({ where: { id }, data: { isActive } });
   revalidatePath("/automatizaciones");
 }
 
-export async function deleteAutomation(id: string) {
+async function deleteAutomation__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("automation", id, ctx.workspace.id);
   await prisma.automation.delete({ where: { id } });
   revalidatePath("/automatizaciones");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function proposeAutomationFromText(...args: Parameters<typeof proposeAutomationFromText__impl>) { return safeAction(() => proposeAutomationFromText__impl(...args)); }
+export async function createAutomationFromProposal(...args: Parameters<typeof createAutomationFromProposal__impl>) { return safeAction(() => createAutomationFromProposal__impl(...args)); }
+export async function listAutomations(...args: Parameters<typeof listAutomations__impl>) { return safeAction(() => listAutomations__impl(...args)); }
+export async function toggleAutomationActive(...args: Parameters<typeof toggleAutomationActive__impl>) { return safeAction(() => toggleAutomationActive__impl(...args)); }
+export async function deleteAutomation(...args: Parameters<typeof deleteAutomation__impl>) { return safeAction(() => deleteAutomation__impl(...args)); }

@@ -17,6 +17,7 @@ import { generateContract, markContractSent, markContractSigned, voidContract } 
 import { createOperationDocument } from "@/app/actions/operation-documents";
 import { updateProcedureStatus, assignProcedure } from "@/app/actions/post-sale-procedures";
 import type { IdDocumentType, OperationDocumentType, ProcedureStatus, SalesPaymentMethod } from "@prisma/client";
+import { unwrap } from "@/lib/action-result";
 
 // ── Tipos (calcados de la serialización del server component) ──
 type Ddc = {
@@ -85,7 +86,7 @@ export function SalesOrderDetailClient({ order, leadDdcs, templates, users, canM
     setCompleting(true);
     setCompleteError(null);
     try {
-      await completeSalesOrder(order.id);
+      unwrap(await completeSalesOrder(order.id));
       router.refresh();
     } catch (e) {
       setCompleteError(e instanceof Error ? e.message : "No se pudo completar la venta.");
@@ -181,11 +182,11 @@ function TermsSection({ order, canEdit }: { order: Order; canEdit: boolean }) {
 
   async function handleSave() {
     setSaving(true);
-    await updateSalesOrderTerms(order.id, {
+    unwrap(await updateSalesOrderTerms(order.id, {
       salePrice: Number(salePrice), currency: order.currency, paymentMethod,
       downPayment: downPayment ? Number(downPayment) : null, installments: installments ? Number(installments) : null,
       conditionsText: conditionsText || null,
-    });
+    }));
     setSaving(false); setEditing(false); router.refresh();
   }
 
@@ -229,7 +230,7 @@ function CancelOrderBox({ orderId, onDone }: { orderId: string; onDone: () => vo
   async function handleCancel() {
     if (!reason.trim()) return;
     setSaving(true);
-    await cancelSalesOrder(orderId, reason);
+    unwrap(await cancelSalesOrder(orderId, reason));
     setSaving(false); setOpen(false); onDone();
   }
 
@@ -262,13 +263,13 @@ function DdcCard({ order, leadDdcs, canManage, open, onToggle, workspaceId }: {
 
   async function handleApprove() {
     if (!ddc) return;
-    setBusy(true); await approveDdc(ddc.id); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await approveDdc(ddc.id)); setBusy(false); router.refresh();
   }
   async function handleReject() {
     if (!ddc) return;
     const reason = prompt("Motivo del rechazo:");
     if (!reason) return;
-    setBusy(true); await rejectDdc(ddc.id, reason); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await rejectDdc(ddc.id, reason)); setBusy(false); router.refresh();
   }
 
   const statusCls = ddc?.status === "APROBADO" ? "bg-green-100 text-green-700 border-green-300"
@@ -285,7 +286,7 @@ function DdcCard({ order, leadDdcs, canManage, open, onToggle, workspaceId }: {
           {leadDdcs.length > 0 && (
             <div className="mb-2 space-y-1">
               {leadDdcs.map((d) => (
-                <button key={d.id} onClick={async () => { setBusy(true); await updateSalesOrderTerms(order.id, { salePrice: order.salePrice, currency: order.currency, paymentMethod: order.paymentMethod, ddcId: d.id }); setBusy(false); router.refresh(); }}
+                <button key={d.id} onClick={async () => { setBusy(true); unwrap(await updateSalesOrderTerms(order.id, { salePrice: order.salePrice, currency: order.currency, paymentMethod: order.paymentMethod, ddcId: d.id })); setBusy(false); router.refresh(); }}
                   className="w-full text-left text-[12px] border border-border rounded-md px-2.5 py-1.5 hover:bg-muted transition-colors">
                   {d.fullLegalName} — {DDC_STATUS_LABELS[d.status]}
                 </button>
@@ -354,12 +355,12 @@ function AuthorizationCard({ authorizations, canManage, open, onToggle }: { auth
   const [busy, setBusy] = useState(false);
 
   async function handleApprove(id: string) {
-    setBusy(true); await approveAuthorization(id); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await approveAuthorization(id)); setBusy(false); router.refresh();
   }
   async function handleReject(id: string) {
     const notes = prompt("Motivo del rechazo:");
     if (!notes) return;
-    setBusy(true); await rejectAuthorization(id, notes); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await rejectAuthorization(id, notes)); setBusy(false); router.refresh();
   }
 
   return (
@@ -399,7 +400,7 @@ function ContractCard({ order, templates, open, onToggle }: { order: Order; temp
   async function handleGenerate() {
     if (!templateId) return;
     setBusy(true);
-    await generateContract(order.id, templateId);
+    unwrap(await generateContract(order.id, templateId));
     setBusy(false); router.refresh();
   }
 
@@ -418,10 +419,10 @@ function ContractCard({ order, templates, open, onToggle }: { order: Order; temp
                 <button onClick={async () => { setBusy(true); await markContractSent(c.id); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-primary hover:underline">Marcar enviado</button>
               )}
               {(c.status === "GENERADO" || c.status === "ENVIADO") && (
-                <button onClick={async () => { setBusy(true); await markContractSigned(c.id); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-green-700 hover:underline">Marcar firmado</button>
+                <button onClick={async () => { setBusy(true); unwrap(await markContractSigned(c.id)); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-green-700 hover:underline">Marcar firmado</button>
               )}
               {c.status !== "ANULADO" && (
-                <button onClick={async () => { setBusy(true); await voidContract(c.id); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-destructive hover:underline">Anular</button>
+                <button onClick={async () => { setBusy(true); unwrap(await voidContract(c.id)); setBusy(false); router.refresh(); }} disabled={busy} className="text-[11px] text-destructive hover:underline">Anular</button>
               )}
             </div>
           </div>
@@ -454,7 +455,7 @@ function DocumentsCard({ order, open, onToggle, workspaceId }: { order: Order; o
     setUploading(true);
     const fd = new FormData();
     fd.set("file", file);
-    await createOperationDocument(fd, { workspaceId, type, name, salesOrderId: order.id, leadId: order.lead.id });
+    unwrap(await createOperationDocument(fd, { workspaceId, type, name, salesOrderId: order.id, leadId: order.lead.id }));
     setUploading(false); setFile(null); setName("");
     router.refresh();
   }

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { createAgent, setPrimaryAgent, duplicateAgent, deleteAgent } from "@/app/actions/agents";
 import { KnowledgeBaseListClient, type KnowledgeBaseSummary } from "@/components/agentes/knowledge-base-list-client";
+import { unwrap } from "@/lib/action-result";
 
 // ── Types ─────────────────────────────────────────────────
 type AiAgentStatus = "OFF" | "SUGGESTIVE" | "AUTO_PILOT";
@@ -243,17 +244,17 @@ function AgentActionsMenu({ agent, workspaceId, onEdit, onDeleted }: {
 
   async function handleDelete() {
     setDeleting(true);
-    await deleteAgent(agent.id);
+    unwrap(await deleteAgent(agent.id));
     router.refresh();
     onDeleted();
   }
   async function handleDuplicate() {
-    const clone = await duplicateAgent(agent.id);
+    const clone = unwrap(await duplicateAgent(agent.id));
     router.refresh();
     if (clone) router.push(`/agentes/${clone.id}`);
   }
   async function handleSetPrimary() {
-    await setPrimaryAgent(agent.id, workspaceId);
+    unwrap(await setPrimaryAgent(agent.id, workspaceId));
     router.refresh();
   }
 
@@ -415,7 +416,7 @@ export function AgentesClient({ agents, conversations, workspaceId, knowledgeBas
 
   async function handleCreateBot() {
     setCreating(true);
-    const agent = await createAgent(workspaceId, `New Employee ${Date.now()}`);
+    const agent = unwrap(await createAgent(workspaceId, `New Employee ${Date.now()}`));
     router.push(`/agentes/${agent.id}`);
   }
 

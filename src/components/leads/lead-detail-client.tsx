@@ -30,6 +30,7 @@ import { sendMessage, setConversationAiHandled, markConversationRead, type Chann
 import { updateLeadAssignee, addTagToLead, removeTagFromLead } from "@/app/actions/leads";
 import { createOrUpdateDdc, approveDdc, rejectDdc } from "@/app/actions/due-diligence";
 import type { IdDocumentType } from "@prisma/client";
+import { unwrap } from "@/lib/action-result";
 
 const SOURCE_LABELS: Record<string, string> = {
   WHATSAPP: "WhatsApp", FACEBOOK: "Facebook", INSTAGRAM: "Instagram",
@@ -619,12 +620,12 @@ function DueDiligenceTab({ lead, workspaceId, canManage }: { lead: ExtLead; work
     router.refresh();
   }
   async function handleApprove(id: string) {
-    setBusy(true); await approveDdc(id); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await approveDdc(id)); setBusy(false); router.refresh();
   }
   async function handleReject(id: string) {
     const reason = prompt("Motivo del rechazo:");
     if (!reason) return;
-    setBusy(true); await rejectDdc(id, reason); setBusy(false); router.refresh();
+    setBusy(true); unwrap(await rejectDdc(id, reason)); setBusy(false); router.refresh();
   }
 
   return (

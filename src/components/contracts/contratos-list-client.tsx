@@ -1,5 +1,7 @@
 "use client";
 
+import { unwrap } from "@/lib/action-result";
+
 import { useState } from "react";
 import Link from "next/link";
 import { FileSignature, FileText } from "lucide-react";
@@ -35,11 +37,13 @@ export function ContratosListClient({ contracts, isAdmin }: { contracts: Contrac
 
   const filtered = contracts.filter((c) => statusFilter === "TODOS" || c.status === statusFilter);
 
-  async function run(id: string, action: () => Promise<void>) {
+  async function run(id: string, action: () => Promise<unknown>) {
     setBusyId(id);
     try {
-      await action();
+      unwrap(await action());
       router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo completar la acción.");
     } finally {
       setBusyId(null);
     }

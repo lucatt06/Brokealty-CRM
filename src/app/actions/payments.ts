@@ -1,12 +1,14 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { AuthError, assertOwns, assertWorkspace, requireAdminCtx, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 type PaymentMethod = "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "CHEQUE" | "FINANCIAMIENTO" | "OTRO";
 
-export async function registerPayment(
+async function registerPayment__impl(
   workspaceId: string,
   dealId: string,
   amount: number,
@@ -21,7 +23,7 @@ export async function registerPayment(
   if (currency !== "DOP" && currency !== "USD") throw new AuthError("Moneda no válida.");
   if (!Number.isFinite(amount) || amount <= 0) throw new AuthError("Monto no válido.");
   const deal = await prisma.deal.findUnique({ where: { id: dealId }, select: { leadId: true } });
-  if (!deal) throw new Error("Negocio no encontrado");
+  if (!deal) throw new UserError("Negocio no encontrado");
 
   await prisma.$transaction([
     prisma.payment.create({
@@ -42,7 +44,7 @@ export async function registerPayment(
   revalidatePath("/negocios");
 }
 
-export async function deletePayment(paymentId: string) {
+async function deletePayment__impl(paymentId: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("payment", paymentId, ctx.workspace.id);
   await prisma.payment.delete({ where: { id: paymentId } });
@@ -50,3 +52,7 @@ export async function deletePayment(paymentId: string) {
   revalidatePath("/leads");
   revalidatePath("/negocios");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function registerPayment(...args: Parameters<typeof registerPayment__impl>) { return safeAction(() => registerPayment__impl(...args)); }
+export async function deletePayment(...args: Parameters<typeof deletePayment__impl>) { return safeAction(() => deletePayment__impl(...args)); }

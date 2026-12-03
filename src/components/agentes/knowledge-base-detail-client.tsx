@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { addKnowledgeItem, removeKnowledgeItem, renameKnowledgeBase } from "@/app/actions/knowledge-base";
 import { uploadKnowledgeFile, uploadKnowledgeTable } from "@/app/actions/storage";
+import { unwrap } from "@/lib/action-result";
 
 type KnowledgeItemType = "TEXTO" | "PREGUNTA_FRECUENTE" | "ARCHIVO" | "URL" | "TABLA";
 type KnowledgeItem = {
@@ -75,14 +76,14 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
     if (!next || next === name) { setEditingName(false); setNameDraft(name); return; }
     setName(next);
     setEditingName(false);
-    await renameKnowledgeBase(kb.id, next);
+    unwrap(await renameKnowledgeBase(kb.id, next));
     router.refresh();
   }
 
   async function handleAddText() {
     if (!title.trim() || !content.trim()) { setError("Completa el título y el contenido."); return; }
     setBusy(true);
-    const item = await addKnowledgeItem(kb.id, { type: "TEXTO", title: title.trim(), content: content.trim() });
+    const item = unwrap(await addKnowledgeItem(kb.id, { type: "TEXTO", title: title.trim(), content: content.trim() }));
     setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
     setBusy(false);
     resetForm();
@@ -91,7 +92,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
   async function handleAddFaq() {
     if (!title.trim() || !answer.trim()) { setError("Completa la pregunta y la respuesta."); return; }
     setBusy(true);
-    const item = await addKnowledgeItem(kb.id, { type: "PREGUNTA_FRECUENTE", title: title.trim(), content: answer.trim() });
+    const item = unwrap(await addKnowledgeItem(kb.id, { type: "PREGUNTA_FRECUENTE", title: title.trim(), content: answer.trim() }));
     setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
     setBusy(false);
     resetForm();
@@ -100,7 +101,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
   async function handleAddUrl() {
     if (!title.trim() || !sourceUrl.trim()) { setError("Completa el título y la URL."); return; }
     setBusy(true);
-    const item = await addKnowledgeItem(kb.id, { type: "URL", title: title.trim(), sourceUrl: sourceUrl.trim() });
+    const item = unwrap(await addKnowledgeItem(kb.id, { type: "URL", title: title.trim(), sourceUrl: sourceUrl.trim() }));
     setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
     setBusy(false);
     resetForm();
@@ -113,7 +114,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
     fd.append("file", file);
     const result = await uploadKnowledgeFile(fd);
     if (result.error) { setError(result.error); setBusy(false); return; }
-    const item = await addKnowledgeItem(kb.id, { type: "ARCHIVO", title: file.name, fileUrl: result.url });
+    const item = unwrap(await addKnowledgeItem(kb.id, { type: "ARCHIVO", title: file.name, fileUrl: result.url }));
     setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
     setBusy(false);
     resetForm();
@@ -126,7 +127,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
     fd.append("file", file);
     const result = await uploadKnowledgeTable(fd);
     if (result.error) { setError(result.error); setBusy(false); return; }
-    const item = await addKnowledgeItem(kb.id, { type: "TABLA", title: file.name, fileUrl: result.url });
+    const item = unwrap(await addKnowledgeItem(kb.id, { type: "TABLA", title: file.name, fileUrl: result.url }));
     setItems((prev) => [{ ...item, createdAt: item.createdAt.toISOString() }, ...prev]);
     setBusy(false);
     resetForm();
@@ -134,7 +135,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
 
   async function handleRemove(id: string) {
     setItems((prev) => prev.filter((i) => i.id !== id));
-    await removeKnowledgeItem(id);
+    unwrap(await removeKnowledgeItem(id));
   }
 
   function openAdd(type: KnowledgeItemType) {

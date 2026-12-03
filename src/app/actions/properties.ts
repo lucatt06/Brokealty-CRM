@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
@@ -48,24 +50,24 @@ export type PropertyInput = {
 /** El workspace SIEMPRE sale de la sesión — nunca de un parámetro del cliente. */
 async function requireWorkspaceId() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) throw new Error("Sesión no válida.");
+  if (!ctx) throw new UserError("Sesión no válida.");
   return ctx.workspace.id;
 }
 
 async function assertOwnsProperty(workspaceId: string, id: string) {
   const found = await prisma.property.findFirst({ where: { id, workspaceId }, select: { id: true } });
-  if (!found) throw new Error("Propiedad no encontrada.");
+  if (!found) throw new UserError("Propiedad no encontrada.");
 }
 
 const clean = (v?: string | null) => v?.trim() || null;
 
 function toData(d: PropertyInput) {
   const title = d.title.trim();
-  if (!title) throw new Error("El título es obligatorio.");
+  if (!title) throw new UserError("El título es obligatorio.");
   const lat = d.latitude ?? null;
   const lng = d.longitude ?? null;
-  if ((lat == null) !== (lng == null)) throw new Error("Indica latitud y longitud, o ninguna de las dos.");
-  if (lat != null && lng != null && !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw new Error("Coordenadas fuera de rango.");
+  if ((lat == null) !== (lng == null)) throw new UserError("Indica latitud y longitud, o ninguna de las dos.");
+  if (lat != null && lng != null && !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw new UserError("Coordenadas fuera de rango.");
   return {
     sku: clean(d.sku),
     propertyType: d.propertyType,
@@ -233,7 +235,7 @@ export async function duplicateProperty(id: string) {
 }
 
 // ── Fotos ──────────────────────────────────────────────
-export async function addPropertyPhoto(propertyId: string, url: string) {
+async function addPropertyPhoto__impl(propertyId: string, url: string) {
   const workspaceId = await requireWorkspaceId();
   await assertOwnsProperty(workspaceId, propertyId);
   const count = await prisma.propertyPhoto.count({ where: { propertyId } });
@@ -246,7 +248,7 @@ async function assertOwnsPhoto(workspaceId: string, photoId: string) {
     where: { id: photoId, property: { workspaceId } },
     select: { id: true },
   });
-  if (!photo) throw new Error("Foto no encontrada.");
+  if (!photo) throw new UserError("Foto no encontrada.");
 }
 
 export async function removePropertyPhoto(photoId: string) {
@@ -271,10 +273,10 @@ export async function setPrimaryPhoto(propertyId: string, photoId: string) {
   revalidatePath("/inventario");
 }
 
-export async function reorderPropertyPhotos(orderedIds: string[]) {
+async function reorderPropertyPhotos__impl(orderedIds: string[]) {
   const workspaceId = await requireWorkspaceId();
   const owned = await prisma.propertyPhoto.count({ where: { id: { in: orderedIds }, property: { workspaceId } } });
-  if (owned !== orderedIds.length) throw new Error("Foto no encontrada.");
+  if (owned !== orderedIds.length) throw new UserError("Foto no encontrada.");
   await prisma.$transaction(
     orderedIds.map((id, index) => prisma.propertyPhoto.update({ where: { id }, data: { order: index } }))
   );
@@ -334,3 +336,7 @@ export async function resolveMapsLink(input: string): Promise<CoordsResult> {
   }
   return { ok: false, error: "No pude leer la ubicación de ese enlace. Abre el sitio en Google Maps, copia las coordenadas y pégalas aquí." };
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function addPropertyPhoto(...args: Parameters<typeof addPropertyPhoto__impl>) { return safeAction(() => addPropertyPhoto__impl(...args)); }
+export async function reorderPropertyPhotos(...args: Parameters<typeof reorderPropertyPhotos__impl>) { return safeAction(() => reorderPropertyPhotos__impl(...args)); }

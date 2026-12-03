@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -18,14 +20,14 @@ function generatePin(): string {
  * access token, suscribe la App a los webhooks de la WABA, registra el número
  * para mensajería Cloud API, y guarda la integración del workspace.
  */
-export async function completeWhatsAppCloudSignup(
+async function completeWhatsAppCloudSignup__impl(
   workspaceId: string,
   params: { code: string; phoneNumberId: string; wabaId: string }
 ) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const { code, phoneNumberId, wabaId } = params;
-  if (!code || !phoneNumberId || !wabaId) throw new Error("Faltan datos del popup de Meta para completar la conexión.");
+  if (!code || !phoneNumberId || !wabaId) throw new UserError("Faltan datos del popup de Meta para completar la conexión.");
 
   const { accessToken } = await exchangeCodeForToken(code);
   await subscribeAppToWaba(wabaId, accessToken);
@@ -72,9 +74,13 @@ export async function completeWhatsAppCloudSignup(
   return { displayPhoneNumber: info?.display_phone_number ?? null };
 }
 
-export async function removeWhatsAppCloudConfig(workspaceId: string) {
+async function removeWhatsAppCloudConfig__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   await prisma.integration.deleteMany({ where: { workspaceId, type: "WHATSAPP_CLOUD" } });
   revalidatePath("/integraciones");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function completeWhatsAppCloudSignup(...args: Parameters<typeof completeWhatsAppCloudSignup__impl>) { return safeAction(() => completeWhatsAppCloudSignup__impl(...args)); }
+export async function removeWhatsAppCloudConfig(...args: Parameters<typeof removeWhatsAppCloudConfig__impl>) { return safeAction(() => removeWhatsAppCloudConfig__impl(...args)); }

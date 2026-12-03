@@ -1,5 +1,7 @@
 "use server";
 
+import { safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -8,7 +10,7 @@ import { Prisma } from "@prisma/client";
 type JsonObj = Record<string, unknown>;
 type ToolCategory = "PLATFORM" | "EXTRACTION" | "TRANSFER" | "ADD_TAG" | "REMOVE_TAG" | "CUSTOM" | "WORKFLOWS";
 
-export async function saveActionConfig(agentId: string, actionKey: string, config: JsonObj) {
+async function saveActionConfig__impl(agentId: string, actionKey: string, config: JsonObj) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", agentId, ctx.workspace.id);
   const agent = await prisma.aIAgent.findUnique({ where: { id: agentId }, select: { actionsConfig: true, actions: true } });
@@ -26,7 +28,7 @@ export async function saveActionConfig(agentId: string, actionKey: string, confi
   revalidatePath("/agentes");
 }
 
-export async function removeActionConfig(agentId: string, actionKey: string) {
+async function removeActionConfig__impl(agentId: string, actionKey: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", agentId, ctx.workspace.id);
   const agent = await prisma.aIAgent.findUnique({ where: { id: agentId }, select: { actionsConfig: true, actions: true } });
@@ -44,7 +46,7 @@ export async function removeActionConfig(agentId: string, actionKey: string) {
   revalidatePath("/agentes");
 }
 
-export async function updateConversationSummary(agentId: string, enabled: boolean, config: JsonObj) {
+async function updateConversationSummary__impl(agentId: string, enabled: boolean, config: JsonObj) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", agentId, ctx.workspace.id);
   await prisma.aIAgent.update({
@@ -54,7 +56,7 @@ export async function updateConversationSummary(agentId: string, enabled: boolea
   revalidatePath("/agentes");
 }
 
-export async function setAssignedTools(agentId: string, toolIds: string[]) {
+async function setAssignedTools__impl(agentId: string, toolIds: string[]) {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", agentId, ctx.workspace.id);
   await assertOwns("agentTool", toolIds, ctx.workspace.id);
@@ -81,7 +83,7 @@ const BUILT_IN_TOOLS: Omit<Prisma.AgentToolCreateManyInput, "workspaceId">[] = [
   { key: "send_property_location", name: "Send Property Location", description: "Envía el pin de ubicación de una propiedad del catálogo al contacto por WhatsApp", category: "PLATFORM", method: "POST", examplePrompt: "¿Me mandas la ubicación del apartamento?", isBuiltIn: true },
 ];
 
-export async function ensureBuiltInTools(workspaceId: string) {
+async function ensureBuiltInTools__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const existing = await prisma.agentTool.findMany({ where: { workspaceId, isBuiltIn: true }, select: { key: true } });
@@ -95,7 +97,7 @@ export async function ensureBuiltInTools(workspaceId: string) {
   }
 }
 
-export async function createCustomTool(workspaceId: string, data: {
+async function createCustomTool__impl(workspaceId: string, data: {
   name: string; description: string; category: ToolCategory; examplePrompt?: string | null;
 }) {
   const ctx = await requireAdminCtx();
@@ -116,9 +118,18 @@ export async function createCustomTool(workspaceId: string, data: {
   return tool;
 }
 
-export async function deleteCustomTool(id: string) {
+async function deleteCustomTool__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("agentTool", id, ctx.workspace.id);
   await prisma.agentTool.delete({ where: { id } });
   revalidatePath("/agentes");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function saveActionConfig(...args: Parameters<typeof saveActionConfig__impl>) { return safeAction(() => saveActionConfig__impl(...args)); }
+export async function removeActionConfig(...args: Parameters<typeof removeActionConfig__impl>) { return safeAction(() => removeActionConfig__impl(...args)); }
+export async function updateConversationSummary(...args: Parameters<typeof updateConversationSummary__impl>) { return safeAction(() => updateConversationSummary__impl(...args)); }
+export async function setAssignedTools(...args: Parameters<typeof setAssignedTools__impl>) { return safeAction(() => setAssignedTools__impl(...args)); }
+export async function ensureBuiltInTools(...args: Parameters<typeof ensureBuiltInTools__impl>) { return safeAction(() => ensureBuiltInTools__impl(...args)); }
+export async function createCustomTool(...args: Parameters<typeof createCustomTool__impl>) { return safeAction(() => createCustomTool__impl(...args)); }
+export async function deleteCustomTool(...args: Parameters<typeof deleteCustomTool__impl>) { return safeAction(() => deleteCustomTool__impl(...args)); }

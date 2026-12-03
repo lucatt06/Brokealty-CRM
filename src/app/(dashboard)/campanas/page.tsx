@@ -1,3 +1,4 @@
+import { unwrap } from "@/lib/action-result";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
@@ -9,7 +10,7 @@ export default async function CampanasPage() {
   if (!ctx) redirect("/login");
 
   const [campaigns, leadCount] = await Promise.all([
-    listCampaigns(ctx.workspace.id),
+    listCampaigns(ctx.workspace.id).then(unwrap),
     prisma.lead.count({ where: { workspaceId: ctx.workspace.id } }),
   ]);
 

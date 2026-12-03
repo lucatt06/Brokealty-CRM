@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { AuthError, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -29,7 +31,7 @@ export type IntegrationSummary = {
   whatsappCloudPhone: string | null;
 };
 
-export async function listIntegrations(workspaceId: string): Promise<IntegrationSummary[]> {
+async function listIntegrations__impl(workspaceId: string): Promise<IntegrationSummary[]> {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const rows = await prisma.integration.findMany({ where: { workspaceId } });
@@ -80,12 +82,12 @@ export async function listIntegrations(workspaceId: string): Promise<Integration
 
 // ── API Keys de IA (multi-tenant: cada workspace paga sus propios tokens) ──
 
-export async function saveAiApiKey(workspaceId: string, provider: AiProvider, apiKey: string) {
+async function saveAiApiKey__impl(workspaceId: string, provider: AiProvider, apiKey: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   if (provider !== "OPENAI" && provider !== "ANTHROPIC") throw new AuthError("Proveedor no válido.");
   const trimmed = apiKey.trim();
-  if (!trimmed) throw new Error("La API key no puede estar vacía.");
+  if (!trimmed) throw new UserError("La API key no puede estar vacía.");
 
   await prisma.integration.upsert({
     where: { workspaceId_type: { workspaceId, type: provider } },
@@ -101,7 +103,7 @@ export async function saveAiApiKey(workspaceId: string, provider: AiProvider, ap
   revalidatePath("/integraciones");
 }
 
-export async function removeAiApiKey(workspaceId: string, provider: AiProvider) {
+async function removeAiApiKey__impl(workspaceId: string, provider: AiProvider) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   if (provider !== "OPENAI" && provider !== "ANTHROPIC") throw new AuthError("Proveedor no válido.");
@@ -111,13 +113,13 @@ export async function removeAiApiKey(workspaceId: string, provider: AiProvider) 
 
 // ── Email (Resend) ──────────────────────────────────────────────────────
 
-export async function saveResendConfig(workspaceId: string, apiKey: string, fromEmail: string) {
+async function saveResendConfig__impl(workspaceId: string, apiKey: string, fromEmail: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const trimmedKey = apiKey.trim();
   const trimmedFrom = fromEmail.trim();
-  if (!trimmedKey) throw new Error("La API key no puede estar vacía.");
-  if (!trimmedFrom) throw new Error("El correo remitente no puede estar vacío.");
+  if (!trimmedKey) throw new UserError("La API key no puede estar vacía.");
+  if (!trimmedFrom) throw new UserError("El correo remitente no puede estar vacío.");
 
   await prisma.integration.upsert({
     where: { workspaceId_type: { workspaceId, type: "RESEND" } },
@@ -133,7 +135,7 @@ export async function saveResendConfig(workspaceId: string, apiKey: string, from
   revalidatePath("/integraciones");
 }
 
-export async function removeResendConfig(workspaceId: string) {
+async function removeResendConfig__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   await prisma.integration.deleteMany({ where: { workspaceId, type: "RESEND" } });
@@ -142,7 +144,7 @@ export async function removeResendConfig(workspaceId: string) {
 
 // ── Google Calendar ─────────────────────────────────────────────────────
 
-export async function removeGoogleCalendarConfig(workspaceId: string) {
+async function removeGoogleCalendarConfig__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   await prisma.integration.deleteMany({ where: { workspaceId, type: "GOOGLE_CALENDAR" } });
@@ -151,14 +153,14 @@ export async function removeGoogleCalendarConfig(workspaceId: string) {
 
 // ── WhatsApp (Evolution API) ────────────────────────────────────────────
 
-export async function connectWhatsAppEvolution(workspaceId: string) {
+async function connectWhatsAppEvolution__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId } });
-  if (!workspace) throw new Error("Workspace no encontrado.");
+  if (!workspace) throw new UserError("Workspace no encontrado.");
 
   const webhookBase = process.env.WEBHOOK_BASE_URL;
-  if (!webhookBase) throw new Error("Configura WEBHOOK_BASE_URL en .env.local antes de conectar un canal.");
+  if (!webhookBase) throw new UserError("Configura WEBHOOK_BASE_URL en .env.local antes de conectar un canal.");
   const webhookUrl = `${webhookBase}/api/webhooks/evolution`;
 
   const existing = await prisma.integration.findFirst({ where: { workspaceId, type: "WHATSAPP_EVOLUTION" } });
@@ -188,7 +190,7 @@ export async function connectWhatsAppEvolution(workspaceId: string) {
   return { qrBase64: qr.base64 ?? null, pairingCode: qr.pairingCode ?? null };
 }
 
-export async function getWhatsAppStatus(workspaceId: string) {
+async function getWhatsAppStatus__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const integration = await prisma.integration.findFirst({ where: { workspaceId, type: "WHATSAPP_EVOLUTION" } });
@@ -213,7 +215,7 @@ export async function getWhatsAppStatus(workspaceId: string) {
   }
 }
 
-export async function disconnectWhatsAppEvolution(workspaceId: string) {
+async function disconnectWhatsAppEvolution__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const integration = await prisma.integration.findFirst({ where: { workspaceId, type: "WHATSAPP_EVOLUTION" } });
@@ -224,3 +226,14 @@ export async function disconnectWhatsAppEvolution(workspaceId: string) {
   await prisma.integration.delete({ where: { id: integration.id } });
   revalidatePath("/integraciones");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function listIntegrations(...args: Parameters<typeof listIntegrations__impl>) { return safeAction(() => listIntegrations__impl(...args)); }
+export async function saveAiApiKey(...args: Parameters<typeof saveAiApiKey__impl>) { return safeAction(() => saveAiApiKey__impl(...args)); }
+export async function removeAiApiKey(...args: Parameters<typeof removeAiApiKey__impl>) { return safeAction(() => removeAiApiKey__impl(...args)); }
+export async function saveResendConfig(...args: Parameters<typeof saveResendConfig__impl>) { return safeAction(() => saveResendConfig__impl(...args)); }
+export async function removeResendConfig(...args: Parameters<typeof removeResendConfig__impl>) { return safeAction(() => removeResendConfig__impl(...args)); }
+export async function removeGoogleCalendarConfig(...args: Parameters<typeof removeGoogleCalendarConfig__impl>) { return safeAction(() => removeGoogleCalendarConfig__impl(...args)); }
+export async function connectWhatsAppEvolution(...args: Parameters<typeof connectWhatsAppEvolution__impl>) { return safeAction(() => connectWhatsAppEvolution__impl(...args)); }
+export async function getWhatsAppStatus(...args: Parameters<typeof getWhatsAppStatus__impl>) { return safeAction(() => getWhatsAppStatus__impl(...args)); }
+export async function disconnectWhatsAppEvolution(...args: Parameters<typeof disconnectWhatsAppEvolution__impl>) { return safeAction(() => disconnectWhatsAppEvolution__impl(...args)); }

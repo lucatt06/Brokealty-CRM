@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError } from "@/lib/action-error";
+
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
 import { listRecentAuditLogs, type AuditLogEntry } from "@/lib/audit";
@@ -7,7 +9,7 @@ import { listUsageByWorkspace, type WorkspaceUsageSummary } from "@/lib/ai-usage
 
 async function requireSuperAdmin() {
   const ctx = await getActiveWorkspace();
-  if (!ctx?.isSuperAdmin) throw new Error("Solo un Super Admin puede ver esto.");
+  if (!ctx?.isSuperAdmin) throw new UserError("Solo un Super Admin puede ver esto.");
   return ctx;
 }
 

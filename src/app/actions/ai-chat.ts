@@ -1,5 +1,7 @@
 "use server";
 
+import { safeAction } from "@/lib/action-error";
+
 import { assertOwns, requireAdminCtx } from "@/lib/auth/guards";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -14,7 +16,7 @@ type Attachment = { url: string; kind: "image" | "pdf" };
 type Result = { reply: string; error?: undefined } | { reply?: undefined; error: string };
 type TranscribeResult = { text: string; error?: undefined } | { text?: undefined; error: string };
 
-export async function testAgentChat(agentId: string, history: ChatMessage[], message: string, attachment?: Attachment | null): Promise<Result> {
+async function testAgentChat__impl(agentId: string, history: ChatMessage[], message: string, attachment?: Attachment | null): Promise<Result> {
   const ctx = await requireAdminCtx();
   await assertOwns("agent", agentId, ctx.workspace.id);
   const agent = await prisma.aIAgent.findUnique({
@@ -64,7 +66,7 @@ export async function testAgentChat(agentId: string, history: ChatMessage[], mes
   }
 }
 
-export async function transcribeVoiceNote(audioUrl: string): Promise<TranscribeResult> {
+async function transcribeVoiceNote__impl(audioUrl: string): Promise<TranscribeResult> {
   await requireAdminCtx();
   if (!process.env.OPENAI_API_KEY) {
     return { error: "Configura OPENAI_API_KEY en .env.local para transcribir notas de voz." };
@@ -88,3 +90,7 @@ export async function transcribeVoiceNote(audioUrl: string): Promise<TranscribeR
     return { error: `No se pudo transcribir el audio: ${msg}` };
   }
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function testAgentChat(...args: Parameters<typeof testAgentChat__impl>) { return safeAction(() => testAgentChat__impl(...args)); }
+export async function transcribeVoiceNote(...args: Parameters<typeof transcribeVoiceNote__impl>) { return safeAction(() => transcribeVoiceNote__impl(...args)); }

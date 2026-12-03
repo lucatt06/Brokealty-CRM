@@ -1,12 +1,14 @@
 "use server";
 
+import { isActionFail, safeAction, UserError } from "@/lib/action-error";
+
 import { AuthError, assertMember, assertOwns, assertWorkspace, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { fireAutomationTrigger } from "@/lib/jobs/run-automations";
 import { createSalesOrderFromDeal } from "@/app/actions/sales-orders";
 
-export async function updateDealStage(dealId: string, stageId: string) {
+async function updateDealStage__impl(dealId: string, stageId: string) {
   const ctx = await requireCtx();
   await assertOwns("deal", dealId, ctx.workspace.id);
   await assertOwns("stage", stageId, ctx.workspace.id);
@@ -60,7 +62,7 @@ export async function updateDealStage(dealId: string, stageId: string) {
   revalidatePath("/conversaciones");
 }
 
-export async function updateDealStatus(dealId: string, status: "OPEN" | "WON" | "LOST") {
+async function updateDealStatus__impl(dealId: string, status: "OPEN" | "WON" | "LOST") {
   const ctx = await requireCtx();
   await assertOwns("deal", dealId, ctx.workspace.id);
   if (status === "WON") throw new AuthError("Un negocio se gana completando su Orden de Venta.");
@@ -72,7 +74,7 @@ export async function updateDealStatus(dealId: string, status: "OPEN" | "WON" | 
   revalidatePath("/negocios");
 }
 
-export async function createDeal(
+async function createDeal__impl(
   workspaceId: string,
   pipelineId: string,
   leadId: string,
@@ -99,7 +101,7 @@ export async function createDeal(
   revalidatePath("/negocios");
 }
 
-export async function updateDealValue(dealId: string, value: number | null, currency: string) {
+async function updateDealValue__impl(dealId: string, value: number | null, currency: string) {
   const ctx = await requireCtx();
   await assertOwns("deal", dealId, ctx.workspace.id);
   if (currency !== "DOP" && currency !== "USD") throw new AuthError("Moneda no válida.");
@@ -133,11 +135,13 @@ export async function updateDealExpectedClose(dealId: string, expectedCloseAt: s
  * comisión, etc.) cuando esa orden se completa — ver completeSalesOrder() en
  * src/app/actions/sales-orders.ts. "LOST" no cambia.
  */
-export async function closeDeal(dealId: string, status: "WON" | "LOST", lostReason?: string): Promise<{ salesOrderId?: string }> {
+async function closeDeal__impl(dealId: string, status: "WON" | "LOST", lostReason?: string): Promise<{ salesOrderId?: string }> {
   if (status === "WON") {
   const ctx = await requireCtx();
   await assertOwns("deal", dealId, ctx.workspace.id);
-    return createSalesOrderFromDeal(dealId);
+    const created = await createSalesOrderFromDeal(dealId);
+    if (isActionFail(created)) throw new UserError(created.__actionError);
+    return created;
   }
 
   const deal = await prisma.deal.findUnique({
@@ -165,3 +169,10 @@ export async function closeDeal(dealId: string, status: "WON" | "LOST", lostReas
   revalidatePath("/leads");
   return {};
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function updateDealStage(...args: Parameters<typeof updateDealStage__impl>) { return safeAction(() => updateDealStage__impl(...args)); }
+export async function updateDealStatus(...args: Parameters<typeof updateDealStatus__impl>) { return safeAction(() => updateDealStatus__impl(...args)); }
+export async function createDeal(...args: Parameters<typeof createDeal__impl>) { return safeAction(() => createDeal__impl(...args)); }
+export async function updateDealValue(...args: Parameters<typeof updateDealValue__impl>) { return safeAction(() => updateDealValue__impl(...args)); }
+export async function closeDeal(...args: Parameters<typeof closeDeal__impl>) { return safeAction(() => closeDeal__impl(...args)); }

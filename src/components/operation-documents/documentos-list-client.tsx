@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { createOperationDocument, deleteOperationDocument } from "@/app/actions/operation-documents";
 import { ModalShell } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 type DocRow = {
   id: string;
@@ -151,7 +152,7 @@ function UploadModal({ workspaceId, leads, onClose, onSaved }: {
     try {
       const formData = new FormData();
       formData.set("file", file);
-      await createOperationDocument(formData, { workspaceId, type, name, leadId: leadId || undefined });
+      unwrap(await createOperationDocument(formData, { workspaceId, type, name, leadId: leadId || undefined }));
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo subir el documento.");

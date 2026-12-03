@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
 import { AgentEditorClient } from "@/components/agentes/agent-editor-client";
 import { ensureBuiltInTools } from "@/app/actions/agent-config";
+import { unwrap } from "@/lib/action-result";
 
 export default async function AgentEditorPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
@@ -16,7 +17,7 @@ export default async function AgentEditorPage({ params }: { params: { id: string
 
   if (!agent) notFound();
 
-  await ensureBuiltInTools(agent.workspaceId);
+  unwrap(await ensureBuiltInTools(agent.workspaceId));
 
   const [otherAgents, workspaceUsers, tags, workflows, tools, knowledgeBases] = await Promise.all([
     prisma.aIAgent.findMany({

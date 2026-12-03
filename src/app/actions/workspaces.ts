@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { defaultStageRows } from "@/lib/pipeline/default-stages";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
@@ -9,7 +11,7 @@ import { logAuditEvent } from "@/lib/audit";
 
 async function requireSuperAdmin() {
   const ctx = await getActiveWorkspace();
-  if (!ctx?.isSuperAdmin) throw new Error("Solo un Super Admin puede hacer esto.");
+  if (!ctx?.isSuperAdmin) throw new UserError("Solo un Super Admin puede hacer esto.");
   return ctx;
 }
 
@@ -46,9 +48,9 @@ async function uniqueSlug(base: string) {
 
 // ── Cambiar de tenant (solo Super Admin) ────────────────────────
 
-export async function switchActiveWorkspace(workspaceId: string) {
+async function switchActiveWorkspace__impl(workspaceId: string) {
   const ctx = await getActiveWorkspace();
-  if (!ctx?.isSuperAdmin) throw new Error("Solo un Super Admin puede cambiar de tenant.");
+  if (!ctx?.isSuperAdmin) throw new UserError("Solo un Super Admin puede cambiar de tenant.");
 
   const target = await prisma.workspace.findUnique({ where: { id: workspaceId } });
 
@@ -66,10 +68,10 @@ export async function switchActiveWorkspace(workspaceId: string) {
 
 // ── Crear tenant nuevo (vacío, con defaults) ────────────────────
 
-export async function createTenant(name: string) {
+async function createTenant__impl(name: string) {
   const ctx = await requireSuperAdmin();
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("El nombre del tenant es obligatorio.");
+  if (!trimmed) throw new UserError("El nombre del tenant es obligatorio.");
 
   const slug = await uniqueSlug(trimmed);
 
@@ -105,10 +107,10 @@ export async function createTenant(name: string) {
 
 // ── Duplicar tenant: clona configuración, NO datos de clientes ──
 
-export async function duplicateTenant(sourceWorkspaceId: string, newName: string) {
+async function duplicateTenant__impl(sourceWorkspaceId: string, newName: string) {
   const ctx = await requireSuperAdmin();
   const trimmed = newName.trim();
-  if (!trimmed) throw new Error("El nombre del nuevo tenant es obligatorio.");
+  if (!trimmed) throw new UserError("El nombre del nuevo tenant es obligatorio.");
 
   const source = await prisma.workspace.findUnique({
     where: { id: sourceWorkspaceId },
@@ -121,7 +123,7 @@ export async function duplicateTenant(sourceWorkspaceId: string, newName: string
       automations: { include: { actions: { orderBy: { order: "asc" } } } },
     },
   });
-  if (!source) throw new Error("Tenant de origen no encontrado.");
+  if (!source) throw new UserError("Tenant de origen no encontrado.");
 
   const slug = await uniqueSlug(trimmed);
 
@@ -276,12 +278,12 @@ export async function setTenantActive(workspaceId: string, isActive: boolean) {
 
 // ── Eliminar tenant (destructivo — requiere confirmar el nombre) ─
 
-export async function deleteTenant(workspaceId: string, confirmName: string) {
+async function deleteTenant__impl(workspaceId: string, confirmName: string) {
   const ctx = await requireSuperAdmin();
   const target = await prisma.workspace.findUnique({ where: { id: workspaceId } });
-  if (!target) throw new Error("Tenant no encontrado.");
+  if (!target) throw new UserError("Tenant no encontrado.");
   if (confirmName.trim() !== target.name) {
-    throw new Error("El nombre no coincide. Escribe el nombre exacto del tenant para confirmar.");
+    throw new UserError("El nombre no coincide. Escribe el nombre exacto del tenant para confirmar.");
   }
 
   await prisma.workspace.delete({ where: { id: workspaceId } });
@@ -313,3 +315,9 @@ export async function updateTenantPlan(workspaceId: string, plan: "STARTER" | "P
 
   revalidatePath("/", "layout");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function switchActiveWorkspace(...args: Parameters<typeof switchActiveWorkspace__impl>) { return safeAction(() => switchActiveWorkspace__impl(...args)); }
+export async function createTenant(...args: Parameters<typeof createTenant__impl>) { return safeAction(() => createTenant__impl(...args)); }
+export async function duplicateTenant(...args: Parameters<typeof duplicateTenant__impl>) { return safeAction(() => duplicateTenant__impl(...args)); }
+export async function deleteTenant(...args: Parameters<typeof deleteTenant__impl>) { return safeAction(() => deleteTenant__impl(...args)); }

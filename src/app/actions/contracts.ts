@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -7,7 +9,7 @@ import { renderContractPdf } from "@/lib/pdf/contract-pdf";
 import { uploadContractPdf } from "@/lib/storage/upload-contract-pdf";
 
 // ── Plantillas ───────────────────────────────────────────────────
-export async function createContractTemplate(workspaceId: string, data: { name: string; documentType: string; bodyTemplate: string }) {
+async function createContractTemplate__impl(workspaceId: string, data: { name: string; documentType: string; bodyTemplate: string }) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   assertWorkspace(ctx, workspaceId);
   await prisma.contractTemplate.create({
@@ -16,7 +18,7 @@ export async function createContractTemplate(workspaceId: string, data: { name: 
   revalidatePath("/configuracion");
 }
 
-export async function updateContractTemplate(id: string, data: { name: string; documentType: string; bodyTemplate: string }) {
+async function updateContractTemplate__impl(id: string, data: { name: string; documentType: string; bodyTemplate: string }) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   await assertOwns("contractTemplate", id, ctx.workspace.id);
   await prisma.contractTemplate.update({
@@ -26,7 +28,7 @@ export async function updateContractTemplate(id: string, data: { name: string; d
   revalidatePath("/configuracion");
 }
 
-export async function toggleContractTemplateActive(id: string, isActive: boolean) {
+async function toggleContractTemplateActive__impl(id: string, isActive: boolean) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   await assertOwns("contractTemplate", id, ctx.workspace.id);
   await prisma.contractTemplate.update({ where: { id }, data: { isActive } });
@@ -38,7 +40,7 @@ function resolvePlaceholders(template: string, values: Record<string, string>): 
   return template.replace(/\{\{(\w+\.\w+)\}\}/g, (match, key) => values[key] ?? match);
 }
 
-export async function generateContract(salesOrderId: string, templateId: string) {
+async function generateContract__impl(salesOrderId: string, templateId: string) {
   const ctx = await requireCtx();
   await assertOwns("salesOrder", salesOrderId, ctx.workspace.id);
   await assertOwns("contractTemplate", templateId, ctx.workspace.id);
@@ -54,8 +56,8 @@ export async function generateContract(salesOrderId: string, templateId: string)
     }),
     prisma.contractTemplate.findUnique({ where: { id: templateId } }),
   ]);
-  if (!order) throw new Error("Orden de venta no encontrada.");
-  if (!template) throw new Error("Plantilla no encontrada.");
+  if (!order) throw new UserError("Orden de venta no encontrada.");
+  if (!template) throw new UserError("Plantilla no encontrada.");
 
   const values: Record<string, string> = {
     "cliente.nombre": `${order.lead.firstName} ${order.lead.lastName ?? ""}`.trim(),
@@ -101,13 +103,13 @@ export async function markContractSent(contractId: string) {
 }
 
 /** FIRMADO es inmutable (Documento 7, sección 7.2) — solo se anula y se genera uno nuevo. */
-export async function markContractSigned(contractId: string) {
+async function markContractSigned__impl(contractId: string) {
   const ctx = await requireCtx();
   await assertOwns("contract", contractId, ctx.workspace.id);
   const contract = await prisma.contract.findUnique({ where: { id: contractId }, select: { status: true, workspaceId: true, salesOrderId: true } });
-  if (!contract) throw new Error("Contrato no encontrado.");
-  if (contract.status === "FIRMADO") throw new Error("Este contrato ya está firmado.");
-  if (contract.status === "ANULADO") throw new Error("Este contrato está anulado.");
+  if (!contract) throw new UserError("Contrato no encontrado.");
+  if (contract.status === "FIRMADO") throw new UserError("Este contrato ya está firmado.");
+  if (contract.status === "ANULADO") throw new UserError("Este contrato está anulado.");
 
   await prisma.contract.update({ where: { id: contractId }, data: { status: "FIRMADO", signedAt: new Date() } });
   await prisma.activity.create({
@@ -116,9 +118,17 @@ export async function markContractSigned(contractId: string) {
   revalidatePath(`/ordenes-venta/${contract.salesOrderId}`);
 }
 
-export async function voidContract(contractId: string) {
+async function voidContract__impl(contractId: string) {
   const ctx = await requireAdminCtx("Solo un Administrador puede administrar plantillas de contrato.");
   await assertOwns("contract", contractId, ctx.workspace.id);
   const contract = await prisma.contract.update({ where: { id: contractId }, data: { status: "ANULADO" }, select: { salesOrderId: true } });
   revalidatePath(`/ordenes-venta/${contract.salesOrderId}`);
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createContractTemplate(...args: Parameters<typeof createContractTemplate__impl>) { return safeAction(() => createContractTemplate__impl(...args)); }
+export async function updateContractTemplate(...args: Parameters<typeof updateContractTemplate__impl>) { return safeAction(() => updateContractTemplate__impl(...args)); }
+export async function toggleContractTemplateActive(...args: Parameters<typeof toggleContractTemplateActive__impl>) { return safeAction(() => toggleContractTemplateActive__impl(...args)); }
+export async function generateContract(...args: Parameters<typeof generateContract__impl>) { return safeAction(() => generateContract__impl(...args)); }
+export async function markContractSigned(...args: Parameters<typeof markContractSigned__impl>) { return safeAction(() => markContractSigned__impl(...args)); }
+export async function voidContract(...args: Parameters<typeof voidContract__impl>) { return safeAction(() => voidContract__impl(...args)); }

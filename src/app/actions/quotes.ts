@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { AuthError, assertOwns, assertWorkspace, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -47,7 +49,7 @@ type CreateQuoteInput = {
   validUntil: string; // ISO
 };
 
-export async function createQuote(workspaceId: string, data: CreateQuoteInput) {
+async function createQuote__impl(workspaceId: string, data: CreateQuoteInput) {
   const ctx0 = await requireCtx();
   assertWorkspace(ctx0, workspaceId);
   await assertOwns("lead", data.leadId, workspaceId);
@@ -55,14 +57,14 @@ export async function createQuote(workspaceId: string, data: CreateQuoteInput) {
   if (data.currency !== "DOP" && data.currency !== "USD") throw new AuthError("Moneda no válida.");
   if (!Number.isFinite(data.offeredPrice) || data.offeredPrice <= 0) throw new AuthError("Precio no válido.");
   const ctx = await getActiveWorkspace();
-  if (!ctx) throw new Error("Sesión no válida.");
+  if (!ctx) throw new UserError("Sesión no válida.");
 
   const [lead, property] = await Promise.all([
     prisma.lead.findUnique({ where: { id: data.leadId }, select: { firstName: true, lastName: true, phone: true } }),
     prisma.property.findUnique({ where: { id: data.propertyId }, select: { title: true } }),
   ]);
-  if (!lead) throw new Error("Lead no encontrado.");
-  if (!property) throw new Error("Propiedad no encontrada.");
+  if (!lead) throw new UserError("Lead no encontrado.");
+  if (!property) throw new UserError("Propiedad no encontrada.");
 
   const quoteNumber = await getNextDocumentNumber(workspaceId, "COT");
 
@@ -124,14 +126,14 @@ export async function rejectQuote(quoteId: string) {
  * Convierte una cotización aceptada en una Orden de Venta — copia los términos,
  * solo se puede hacer una vez (Documento 7, sección 4.3).
  */
-export async function convertQuoteToSalesOrder(quoteId: string, dealId: string) {
+async function convertQuoteToSalesOrder__impl(quoteId: string, dealId: string) {
   const ctx = await requireCtx();
   await assertOwns("quote", quoteId, ctx.workspace.id);
   await assertOwns("deal", dealId, ctx.workspace.id);
 
   const quote = await prisma.quote.findUnique({ where: { id: quoteId } });
-  if (!quote) throw new Error("Cotización no encontrada.");
-  if (quote.status === "CONVERTIDA") throw new Error("Esta cotización ya fue convertida a una orden de venta.");
+  if (!quote) throw new UserError("Cotización no encontrada.");
+  if (quote.status === "CONVERTIDA") throw new UserError("Esta cotización ya fue convertida a una orden de venta.");
 
   const orderNumber = await getNextDocumentNumber(quote.workspaceId, "OV");
 
@@ -155,3 +157,7 @@ export async function convertQuoteToSalesOrder(quoteId: string, dealId: string) 
   revalidatePath("/ordenes-venta");
   return { salesOrderId: salesOrder.id };
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createQuote(...args: Parameters<typeof createQuote__impl>) { return safeAction(() => createQuote__impl(...args)); }
+export async function convertQuoteToSalesOrder(...args: Parameters<typeof convertQuoteToSalesOrder__impl>) { return safeAction(() => convertQuoteToSalesOrder__impl(...args)); }

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { approveDdc, rejectDdc } from "@/app/actions/due-diligence";
 import { ModalShell } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 type DdcRow = {
   id: string;
@@ -136,7 +137,7 @@ function ReviewModal({ record, onClose, onSaved }: { record: DdcRow; onClose: ()
     setSaving(true);
     setError("");
     try {
-      await approveDdc(record.id, notes || undefined);
+      unwrap(await approveDdc(record.id, notes || undefined));
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo aprobar.");
@@ -149,7 +150,7 @@ function ReviewModal({ record, onClose, onSaved }: { record: DdcRow; onClose: ()
     setSaving(true);
     setError("");
     try {
-      await rejectDdc(record.id, notes);
+      unwrap(await rejectDdc(record.id, notes));
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo rechazar.");

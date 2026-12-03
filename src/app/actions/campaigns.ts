@@ -1,5 +1,7 @@
 "use server";
 
+import { safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -8,7 +10,7 @@ export type CampaignType = "BROADCAST" | "SEQUENCE" | "TRIGGER";
 export type CampaignStatus = "BORRADOR" | "PROGRAMADA" | "ENVIANDO" | "COMPLETADA" | "PAUSADA" | "CANCELADA";
 export type CampaignChannel = "WHATSAPP" | "WHATSAPP_PERSONAL" | "FACEBOOK" | "INSTAGRAM" | "SMS" | "EMAIL";
 
-export async function listCampaigns(workspaceId: string) {
+async function listCampaigns__impl(workspaceId: string) {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   const rows = await prisma.campaign.findMany({
@@ -24,7 +26,7 @@ export async function listCampaigns(workspaceId: string) {
   }));
 }
 
-export async function createCampaign(workspaceId: string, data: {
+async function createCampaign__impl(workspaceId: string, data: {
   name: string; type: CampaignType; channel: CampaignChannel; subject: string | null; content: string; scheduledAt: string | null;
 }) {
   const ctx = await requireAdminCtx();
@@ -44,7 +46,7 @@ export async function createCampaign(workspaceId: string, data: {
   revalidatePath("/campanas");
 }
 
-export async function updateCampaign(id: string, data: {
+async function updateCampaign__impl(id: string, data: {
   name: string; type: CampaignType; channel: CampaignChannel; subject: string | null; content: string; scheduledAt: string | null;
 }) {
   const ctx = await requireAdminCtx();
@@ -63,16 +65,23 @@ export async function updateCampaign(id: string, data: {
   revalidatePath("/campanas");
 }
 
-export async function setCampaignStatus(id: string, status: Extract<CampaignStatus, "PAUSADA" | "PROGRAMADA" | "CANCELADA">) {
+async function setCampaignStatus__impl(id: string, status: Extract<CampaignStatus, "PAUSADA" | "PROGRAMADA" | "CANCELADA">) {
   const ctx = await requireAdminCtx();
   await assertOwns("campaign", id, ctx.workspace.id);
   await prisma.campaign.update({ where: { id }, data: { status } });
   revalidatePath("/campanas");
 }
 
-export async function deleteCampaign(id: string) {
+async function deleteCampaign__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("campaign", id, ctx.workspace.id);
   await prisma.campaign.delete({ where: { id } });
   revalidatePath("/campanas");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function listCampaigns(...args: Parameters<typeof listCampaigns__impl>) { return safeAction(() => listCampaigns__impl(...args)); }
+export async function createCampaign(...args: Parameters<typeof createCampaign__impl>) { return safeAction(() => createCampaign__impl(...args)); }
+export async function updateCampaign(...args: Parameters<typeof updateCampaign__impl>) { return safeAction(() => updateCampaign__impl(...args)); }
+export async function setCampaignStatus(...args: Parameters<typeof setCampaignStatus__impl>) { return safeAction(() => setCampaignStatus__impl(...args)); }
+export async function deleteCampaign(...args: Parameters<typeof deleteCampaign__impl>) { return safeAction(() => deleteCampaign__impl(...args)); }

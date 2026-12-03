@@ -8,6 +8,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { createQuote, sendQuote, acceptQuote, rejectQuote, convertQuoteToSalesOrder } from "@/app/actions/quotes";
 import type { SalesPaymentMethod } from "@prisma/client";
+import { unwrap } from "@/lib/action-result";
 
 type Lead = { id: string; firstName: string; lastName: string | null; phone: string };
 type Property = { id: string; title: string; priceDOP: number | null };
@@ -47,7 +48,7 @@ export function QuotesClient({ quotes, leads, properties, dealsByLead, workspace
     const dealId = dealIdFor(quote.lead.id);
     if (!dealId) { alert("Este lead no tiene un negocio abierto — crea uno primero desde Negocios."); return; }
     setBusy(quote.id);
-    const { salesOrderId } = await convertQuoteToSalesOrder(quote.id, dealId);
+    const { salesOrderId } = unwrap(await convertQuoteToSalesOrder(quote.id, dealId));
     setBusy(null);
     router.push(`/ordenes-venta/${salesOrderId}`);
   }
@@ -148,9 +149,9 @@ function NewQuoteModal({ workspaceId, leads, properties, onClose, onCreated }: {
   async function handleCreate() {
     if (!leadId || !propertyId || !offeredPrice || !validUntil) return;
     setSaving(true);
-    await createQuote(workspaceId, {
+    unwrap(await createQuote(workspaceId, {
       leadId, propertyId, offeredPrice: Number(offeredPrice), currency, paymentMethod, validUntil: new Date(validUntil).toISOString(),
-    });
+    }));
     setSaving(false);
     onCreated();
   }

@@ -25,6 +25,7 @@ import {
   PROPERTY_TYPE_LABELS, SUGGESTED_FEATURES, propertyLocation, propertySpecs,
 } from "@/lib/properties/labels";
 import type { ListingType, PropertyStatus, PropertyType } from "@prisma/client";
+import { unwrap } from "@/lib/action-result";
 
 // ── Types ─────────────────────────────────────────────────
 type Photo = { id: string; url: string; isPrimary: boolean; order: number };
@@ -352,7 +353,7 @@ function PropertyPanel({ property, tags, members, onClose }: {
 
   async function addResolvedPhoto(url: string) {
     if (isEdit && property) {
-      await addPropertyPhoto(property.id, url);
+      unwrap(await addPropertyPhoto(property.id, url));
       router.refresh();
     } else {
       setNewPhotos((p) => [...p, { url }]);
@@ -389,7 +390,7 @@ function PropertyPanel({ property, tags, members, onClose }: {
     if (target < 0 || target >= photos.length) return;
     const reordered = [...photos];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-    await reorderPropertyPhotos(reordered.map((p) => p.id));
+    unwrap(await reorderPropertyPhotos(reordered.map((p) => p.id)));
     router.refresh();
   }
 
@@ -452,7 +453,7 @@ function PropertyPanel({ property, tags, members, onClose }: {
         await updateProperty(property.id, payload);
       } else {
         const created = await createProperty(payload, selectedTagIds);
-        if (created) for (const p of newPhotos) await addPropertyPhoto(created.id, p.url);
+        if (created) for (const p of newPhotos) unwrap(await addPropertyPhoto(created.id, p.url));
       }
       router.refresh();
       onClose();

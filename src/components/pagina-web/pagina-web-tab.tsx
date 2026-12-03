@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { updateWebsiteConfig } from "@/app/actions/website-config";
 import { FieldLabel } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 export type WebsiteConfigInfo = {
   subdomain: string | null; isPublished: boolean;
@@ -38,7 +39,7 @@ export function PaginaWebTab({ workspaceId, config, slug }: { workspaceId: strin
   async function handleSave() {
     setSaving(true);
     setSaved(false);
-    await updateWebsiteConfig(workspaceId, {
+    unwrap(await updateWebsiteConfig(workspaceId, {
       logoUrl: logoUrl.trim() || null,
       primaryColor: primaryColor.trim() || null,
       heroImageUrl: heroImageUrl.trim() || null,
@@ -51,7 +52,7 @@ export function PaginaWebTab({ workspaceId, config, slug }: { workspaceId: strin
       isPublished,
       metaTitle: metaTitle.trim() || null,
       metaDescription: metaDescription.trim() || null,
-    });
+    }));
     setSaving(false);
     setSaved(true);
     router.refresh();

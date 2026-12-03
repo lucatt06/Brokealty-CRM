@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { sendInviteEmail } from "@/lib/auth/tokens";
@@ -14,7 +16,7 @@ function assertAssignableRole(role: string): asserts role is AssignableRole {
 
 // ── Workspace (General) ─────────────────────────────────────────
 
-export async function updateWorkspaceGeneral(workspaceId: string, data: {
+async function updateWorkspaceGeneral__impl(workspaceId: string, data: {
   name: string; logoUrl: string | null; currency: string; timezone: string;
   whatsappNumber: string | null; facebookPageId: string | null; instagramHandle: string | null;
 }) {
@@ -39,7 +41,7 @@ export async function updateWorkspaceGeneral(workspaceId: string, data: {
 
 // ── Mi Perfil ────────────────────────────────────────────────────
 
-export async function updateMyProfile(userId: string, data: { name: string; phone: string | null; avatarUrl: string | null }) {
+async function updateMyProfile__impl(userId: string, data: { name: string; phone: string | null; avatarUrl: string | null }) {
   const ctx = await requireCtx();
   if (ctx.user.id !== userId) throw new AuthError("Solo puedes editar tu propio perfil.");
   await prisma.user.update({ where: { id: userId }, data: { name: data.name, phone: data.phone, avatarUrl: data.avatarUrl } });
@@ -60,20 +62,20 @@ export async function listTeamMembers(workspaceId: string) {
   return rows.map((r) => ({ ...r, joinedAt: r.joinedAt.toISOString() }));
 }
 
-export async function inviteTeamMember(workspaceId: string, email: string, name: string, role: "ADMIN" | "AGENTE") {
+async function inviteTeamMember__impl(workspaceId: string, email: string, name: string, role: "ADMIN" | "AGENTE") {
   const ctx = await requireAdminCtx();
   assertWorkspace(ctx, workspaceId);
   assertAssignableRole(role);
 
   const trimmedEmail = email.trim().toLowerCase();
-  if (!trimmedEmail) throw new Error("El correo es obligatorio.");
+  if (!trimmedEmail) throw new UserError("El correo es obligatorio.");
 
   const existing = await prisma.user.findUnique({ where: { email: trimmedEmail } });
   if (existing) {
     const alreadyMember = await prisma.workspaceUser.findUnique({
       where: { workspaceId_userId: { workspaceId, userId: existing.id } },
     });
-    if (alreadyMember) throw new Error("Este usuario ya es parte del equipo.");
+    if (alreadyMember) throw new UserError("Este usuario ya es parte del equipo.");
     await prisma.workspaceUser.create({ data: { workspaceId, userId: existing.id, role } });
     revalidatePath("/configuracion");
     return;
@@ -101,7 +103,7 @@ async function loadManageableMember(ctx: Awaited<ReturnType<typeof requireAdminC
   return member;
 }
 
-export async function updateMemberRole(workspaceUserId: string, role: "ADMIN" | "AGENTE") {
+async function updateMemberRole__impl(workspaceUserId: string, role: "ADMIN" | "AGENTE") {
   const ctx = await requireAdminCtx();
   assertAssignableRole(role);
   await loadManageableMember(ctx, workspaceUserId);
@@ -109,9 +111,16 @@ export async function updateMemberRole(workspaceUserId: string, role: "ADMIN" | 
   revalidatePath("/configuracion");
 }
 
-export async function toggleMemberActive(workspaceUserId: string, isActive: boolean) {
+async function toggleMemberActive__impl(workspaceUserId: string, isActive: boolean) {
   const ctx = await requireAdminCtx();
   await loadManageableMember(ctx, workspaceUserId);
   await prisma.workspaceUser.update({ where: { id: workspaceUserId }, data: { isActive: !!isActive } });
   revalidatePath("/configuracion");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function updateWorkspaceGeneral(...args: Parameters<typeof updateWorkspaceGeneral__impl>) { return safeAction(() => updateWorkspaceGeneral__impl(...args)); }
+export async function updateMyProfile(...args: Parameters<typeof updateMyProfile__impl>) { return safeAction(() => updateMyProfile__impl(...args)); }
+export async function inviteTeamMember(...args: Parameters<typeof inviteTeamMember__impl>) { return safeAction(() => inviteTeamMember__impl(...args)); }
+export async function updateMemberRole(...args: Parameters<typeof updateMemberRole__impl>) { return safeAction(() => updateMemberRole__impl(...args)); }
+export async function toggleMemberActive(...args: Parameters<typeof toggleMemberActive__impl>) { return safeAction(() => toggleMemberActive__impl(...args)); }

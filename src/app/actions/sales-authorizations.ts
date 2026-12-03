@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -10,12 +12,12 @@ import type { AuthorizationTrigger } from "@prisma/client";
 async function requireAdmin() {
   const ctx = await getActiveWorkspace();
   if (!ctx || (ctx.role !== "ADMIN" && !ctx.isSuperAdmin)) {
-    throw new Error("Solo un Administrador puede aprobar o rechazar autorizaciones de venta.");
+    throw new UserError("Solo un Administrador puede aprobar o rechazar autorizaciones de venta.");
   }
   return ctx;
 }
 
-export async function approveAuthorization(authorizationId: string, notes?: string) {
+async function approveAuthorization__impl(authorizationId: string, notes?: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorization", authorizationId, ctx0.workspace.id);
   const ctx = await requireAdmin();
@@ -35,10 +37,10 @@ export async function approveAuthorization(authorizationId: string, notes?: stri
   revalidatePath(`/ordenes-venta/${auth.salesOrderId}`);
 }
 
-export async function rejectAuthorization(authorizationId: string, notes: string) {
+async function rejectAuthorization__impl(authorizationId: string, notes: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorization", authorizationId, ctx0.workspace.id);
-  if (!notes.trim()) throw new Error("Rechazar una autorización requiere un motivo.");
+  if (!notes.trim()) throw new UserError("Rechazar una autorización requiere un motivo.");
   const ctx = await requireAdmin();
   const auth = await prisma.salesAuthorization.update({
     where: { id: authorizationId },
@@ -65,7 +67,7 @@ type RuleInput = {
   requiredApproverRole?: "ADMIN" | "SUPER_ADMIN";
 };
 
-export async function createAuthorizationRule(workspaceId: string, data: RuleInput) {
+async function createAuthorizationRule__impl(workspaceId: string, data: RuleInput) {
   const ctx0 = await requireAdminCtx();
   assertWorkspace(ctx0, workspaceId);
   await requireAdmin();
@@ -80,7 +82,7 @@ export async function createAuthorizationRule(workspaceId: string, data: RuleInp
   revalidatePath("/configuracion");
 }
 
-export async function updateAuthorizationRule(id: string, data: RuleInput) {
+async function updateAuthorizationRule__impl(id: string, data: RuleInput) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorizationRule", id, ctx0.workspace.id);
   await requireAdmin();
@@ -96,7 +98,7 @@ export async function updateAuthorizationRule(id: string, data: RuleInput) {
   revalidatePath("/configuracion");
 }
 
-export async function toggleAuthorizationRuleActive(id: string, isActive: boolean) {
+async function toggleAuthorizationRuleActive__impl(id: string, isActive: boolean) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorizationRule", id, ctx0.workspace.id);
   await requireAdmin();
@@ -104,10 +106,18 @@ export async function toggleAuthorizationRuleActive(id: string, isActive: boolea
   revalidatePath("/configuracion");
 }
 
-export async function deleteAuthorizationRule(id: string) {
+async function deleteAuthorizationRule__impl(id: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("authorizationRule", id, ctx0.workspace.id);
   await requireAdmin();
   await prisma.authorizationRule.delete({ where: { id } });
   revalidatePath("/configuracion");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function approveAuthorization(...args: Parameters<typeof approveAuthorization__impl>) { return safeAction(() => approveAuthorization__impl(...args)); }
+export async function rejectAuthorization(...args: Parameters<typeof rejectAuthorization__impl>) { return safeAction(() => rejectAuthorization__impl(...args)); }
+export async function createAuthorizationRule(...args: Parameters<typeof createAuthorizationRule__impl>) { return safeAction(() => createAuthorizationRule__impl(...args)); }
+export async function updateAuthorizationRule(...args: Parameters<typeof updateAuthorizationRule__impl>) { return safeAction(() => updateAuthorizationRule__impl(...args)); }
+export async function toggleAuthorizationRuleActive(...args: Parameters<typeof toggleAuthorizationRuleActive__impl>) { return safeAction(() => toggleAuthorizationRuleActive__impl(...args)); }
+export async function deleteAuthorizationRule(...args: Parameters<typeof deleteAuthorizationRule__impl>) { return safeAction(() => deleteAuthorizationRule__impl(...args)); }

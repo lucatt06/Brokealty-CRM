@@ -1,5 +1,7 @@
 "use server";
 
+import { UserError, safeAction } from "@/lib/action-error";
+
 import { AuthError, assertOwns, requireAdminCtx, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -25,7 +27,7 @@ function computeCommissionAmount(
 async function requireAdmin() {
   const ctx = await getActiveWorkspace();
   if (!ctx || (ctx.role !== "ADMIN" && !ctx.isSuperAdmin)) {
-    throw new Error("Solo un Administrador puede hacer esto.");
+    throw new UserError("Solo un Administrador puede hacer esto.");
   }
   return ctx;
 }
@@ -35,7 +37,7 @@ async function requireAdmin() {
  * Orden de Venta en BORRADOR para el deal. El deal se queda OPEN hasta que la
  * orden se complete de verdad (Documento 7, sección 6.1).
  */
-export async function createSalesOrderFromDeal(dealId: string): Promise<{ salesOrderId: string }> {
+async function createSalesOrderFromDeal__impl(dealId: string): Promise<{ salesOrderId: string }> {
   const ctx = await requireCtx();
   await assertOwns("deal", dealId, ctx.workspace.id);
 
@@ -46,9 +48,9 @@ export async function createSalesOrderFromDeal(dealId: string): Promise<{ salesO
     where: { id: dealId },
     select: { workspaceId: true, leadId: true, propertyId: true, assignedToId: true, value: true, currency: true },
   });
-  if (!deal) throw new Error("Negocio no encontrado.");
-  if (!deal.propertyId) throw new Error("Este negocio no tiene una propiedad vinculado — no se puede iniciar una venta formal.");
-  if (!deal.value) throw new Error("Este negocio no tiene un valor definido — asígnale un precio antes de marcarlo ganado.");
+  if (!deal) throw new UserError("Negocio no encontrado.");
+  if (!deal.propertyId) throw new UserError("Este negocio no tiene una propiedad vinculada — no se puede iniciar una venta formal.");
+  if (!deal.value) throw new UserError("Este negocio no tiene un valor definido — asígnale un precio antes de marcarlo ganado.");
 
   const orderNumber = await getNextDocumentNumber(deal.workspaceId, "OV");
 
@@ -90,7 +92,7 @@ type UpdateTermsInput = {
   ddcId?: string | null;
 };
 
-export async function updateSalesOrderTerms(salesOrderId: string, data: UpdateTermsInput) {
+async function updateSalesOrderTerms__impl(salesOrderId: string, data: UpdateTermsInput) {
   const ctx0 = await requireCtx();
   await assertOwns("salesOrder", salesOrderId, ctx0.workspace.id);
   await assertOwns("ddc", data.ddcId, ctx0.workspace.id);
@@ -112,11 +114,11 @@ export async function updateSalesOrderTerms(salesOrderId: string, data: UpdateTe
  * pasos que dependen de Contabilidad (2C, no construida) y de PortalListing
  * (nunca construido). Ver plan de Fase 2B para el detalle de qué se omite y por qué.
  */
-export async function completeSalesOrder(salesOrderId: string) {
+async function completeSalesOrder__impl(salesOrderId: string) {
   const ctx0 = await requireCtx();
   await assertOwns("salesOrder", salesOrderId, ctx0.workspace.id);
   const ctx = await getActiveWorkspace();
-  if (!ctx) throw new Error("Sesión no válida.");
+  if (!ctx) throw new UserError("Sesión no válida.");
 
   const order = await prisma.salesOrder.findUnique({
     where: { id: salesOrderId },
@@ -126,16 +128,16 @@ export async function completeSalesOrder(salesOrderId: string) {
       deal: { select: { id: true, assignedToId: true } },
     },
   });
-  if (!order) throw new Error("Orden de venta no encontrada.");
-  if (order.status === "COMPLETADA") throw new Error("Esta orden ya está completada.");
-  if (order.status === "CANCELADA") throw new Error("Esta orden fue cancelada.");
+  if (!order) throw new UserError("Orden de venta no encontrada.");
+  if (order.status === "COMPLETADA") throw new UserError("Esta orden ya está completada.");
+  if (order.status === "CANCELADA") throw new UserError("Esta orden fue cancelada.");
 
   // 1. DDC aprobado y vigente
   const ddcOk = order.ddc?.status === "APROBADO" && (!order.ddc.expiresAt || order.ddc.expiresAt > new Date());
-  if (!ddcOk) throw new Error("Esta venta requiere una Debida Diligencia del Cliente aprobada y vigente antes de completarse.");
+  if (!ddcOk) throw new UserError("Esta venta requiere una Debida Diligencia del Cliente aprobada y vigente antes de completarse.");
 
   // 2. Propiedad sigue disponible (no vendido por otra orden en paralelo)
-  if (order.property.status !== "DISPONIBLE") throw new Error("La propiedad ya no está disponible.");
+  if (order.property.status !== "DISPONIBLE") throw new UserError("La propiedad ya no está disponible.");
 
   // 3. Autorización — se evalúa fresca contra las reglas activas del workspace
   const triggers = await evaluateAuthorizationTriggers(order.workspaceId, order, order.property);
@@ -156,7 +158,7 @@ export async function completeSalesOrder(salesOrderId: string) {
           data: { workspaceId: order.workspaceId, leadId: order.leadId, type: "AUTHORIZATION_REQUESTED", description: `Autorización requerida: ${triggers.map((t) => t.trigger).join(", ")}`, metadata: { salesOrderId } },
         });
       }
-      throw new Error("Esta venta requiere autorización de un Administrador antes de completarse.");
+      throw new UserError("Esta venta requiere autorización de un Administrador antes de completarse.");
     }
   }
 
@@ -229,10 +231,10 @@ export async function completeSalesOrder(salesOrderId: string) {
   revalidatePath("/comisiones");
 }
 
-export async function cancelSalesOrder(salesOrderId: string, reason: string) {
+async function cancelSalesOrder__impl(salesOrderId: string, reason: string) {
   const ctx0 = await requireAdminCtx();
   await assertOwns("salesOrder", salesOrderId, ctx0.workspace.id);
-  if (!reason.trim()) throw new Error("Cancelar una orden de venta requiere un motivo.");
+  if (!reason.trim()) throw new UserError("Cancelar una orden de venta requiere un motivo.");
   const ctx = await requireAdmin();
   const order = await prisma.salesOrder.update({
     where: { id: salesOrderId },
@@ -247,3 +249,9 @@ export async function cancelSalesOrder(salesOrderId: string, reason: string) {
   revalidatePath(`/ordenes-venta/${salesOrderId}`);
   revalidatePath("/ordenes-venta");
 }
+
+// ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
+export async function createSalesOrderFromDeal(...args: Parameters<typeof createSalesOrderFromDeal__impl>) { return safeAction(() => createSalesOrderFromDeal__impl(...args)); }
+export async function updateSalesOrderTerms(...args: Parameters<typeof updateSalesOrderTerms__impl>) { return safeAction(() => updateSalesOrderTerms__impl(...args)); }
+export async function completeSalesOrder(...args: Parameters<typeof completeSalesOrder__impl>) { return safeAction(() => completeSalesOrder__impl(...args)); }
+export async function cancelSalesOrder(...args: Parameters<typeof cancelSalesOrder__impl>) { return safeAction(() => cancelSalesOrder__impl(...args)); }

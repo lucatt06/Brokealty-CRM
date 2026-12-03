@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { QuickActionPanel, type ActionType } from "./quick-action-panel";
 import { ActivityTimeline } from "@/components/shared/activity-timeline";
+import { unwrap } from "@/lib/action-result";
 
 // ── Types ────────────────────────────────────────────────
 type Stage = { id: string; name: string; color: string; order: number; probability: number };
@@ -428,8 +429,8 @@ function CreateDealDialog({
   async function handleCreate() {
     if (!form.leadId || !form.stageId) return;
     setSaving(true);
-    await createDeal(workspaceId, pipelineId, form.leadId, form.stageId,
-      form.value ? parseFloat(form.value) : null, form.currency, form.propertyId || undefined);
+    unwrap(await createDeal(workspaceId, pipelineId, form.leadId, form.stageId,
+      form.value ? parseFloat(form.value) : null, form.currency, form.propertyId || undefined));
     router.refresh();
     setSaving(false);
     onClose();
@@ -578,26 +579,35 @@ function DealDetailSheet({
   const d = deal;
 
   async function handleStageChange(stageId: string) {
-    setPending(true); await updateDealStage(d.id, stageId); router.refresh(); setPending(false);
+    setPending(true); unwrap(await updateDealStage(d.id, stageId)); router.refresh(); setPending(false);
   }
   async function handleSaveValue() {
     setPending(true);
-    await updateDealValue(d.id, newValue ? parseFloat(newValue) : null, d.currency);
+    unwrap(await updateDealValue(d.id, newValue ? parseFloat(newValue) : null, d.currency));
     router.refresh(); setEditingValue(false); setPending(false);
   }
   async function handleWon() {
     setPending(true);
-    const { salesOrderId } = await closeDeal(d.id, "WON");
-    setPending(false); onClose();
-    if (salesOrderId) router.push(`/ordenes-venta/${salesOrderId}`);
-    else router.refresh();
+    try {
+      const { salesOrderId } = unwrap(await closeDeal(d.id, "WON"));
+      onClose();
+      if (salesOrderId) router.push(`/ordenes-venta/${salesOrderId}`);
+      else router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo marcar como ganado.");
+    } finally {
+      setPending(false);
+    }
   }
   async function handleLost() {
     if (!showLostForm) { setShowLostForm(true); return; }
-    setPending(true); await closeDeal(d.id, "LOST", lostReason || undefined); router.refresh(); setPending(false); onClose();
+    setPending(true);
+    try { unwrap(await closeDeal(d.id, "LOST", lostReason || undefined)); router.refresh(); onClose(); }
+    catch (e) { window.alert(e instanceof Error ? e.message : "No se pudo marcar como perdido."); }
+    finally { setPending(false); }
   }
   async function handleReopen() {
-    setPending(true); await updateDealStatus(d.id, "OPEN"); router.refresh(); setPending(false);
+    setPending(true); unwrap(await updateDealStatus(d.id, "OPEN")); router.refresh(); setPending(false);
   }
   async function handleAssignee(userId: string | null) {
     setPending(true); await updateDealAssignee(d.id, userId); router.refresh(); setPending(false);
@@ -853,15 +863,19 @@ export function KanbanBoard({
     if (targetId === "WON") {
       // El deal se queda OPEN de verdad hasta que la Orden de Venta se complete —
       // no hay update optimista de status aquí, sería falso.
-      const { salesOrderId } = await closeDeal(dealId, "WON");
-      if (salesOrderId) router.push(`/ordenes-venta/${salesOrderId}`);
-      else router.refresh();
+      try {
+        const { salesOrderId } = unwrap(await closeDeal(dealId, "WON"));
+        if (salesOrderId) router.push(`/ordenes-venta/${salesOrderId}`);
+        else router.refresh();
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : "No se pudo marcar como ganado.");
+      }
     } else if (targetId === "LOST") {
       setDeals(prev => prev.map(d => d.id === dealId ? { ...d, status: "LOST", closedAt: new Date().toISOString() } : d));
-      await closeDeal(dealId, "LOST"); router.refresh();
+      unwrap(await closeDeal(dealId, "LOST")); router.refresh();
     } else if (targetId !== deal.stageId) {
       setDeals(prev => prev.map(d => d.id === dealId ? { ...d, stageId: targetId, updatedAt: new Date().toISOString() } : d));
-      await updateDealStage(dealId, targetId); router.refresh();
+      unwrap(await updateDealStage(dealId, targetId)); router.refresh();
     }
   }
 

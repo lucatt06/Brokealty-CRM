@@ -3,6 +3,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { UnreadBadgeProvider } from "@/components/layout/unread-badge-context";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace, listAllWorkspacesForSwitcher } from "@/lib/auth/active-workspace";
+import { ErrorToaster } from "@/components/layout/error-toaster";
 
 async function getSidebarBadges(workspaceId: string) {
   const todayEnd = new Date();
@@ -57,6 +58,7 @@ export default async function DashboardLayout({
         <div className="flex flex-1 flex-col overflow-hidden">
           {children}
         </div>
+        <ErrorToaster />
       </div>
     </UnreadBadgeProvider>
   );

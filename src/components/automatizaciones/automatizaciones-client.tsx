@@ -10,6 +10,7 @@ import {
   type AutomationProposal,
 } from "@/app/actions/automations";
 import { ModalShell } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 type AutomationActionRow = { id: string; order: number; type: string; config: unknown };
 type Automation = {
@@ -56,12 +57,12 @@ export function AutomatizacionesClient({ workspaceId, automations }: { workspace
   const [modalOpen, setModalOpen] = useState(false);
 
   async function handleToggle(id: string, isActive: boolean) {
-    await toggleAutomationActive(id, isActive);
+    unwrap(await toggleAutomationActive(id, isActive));
     router.refresh();
   }
   async function handleDelete(id: string) {
     if (!confirm("¿Eliminar esta automatización?")) return;
-    await deleteAutomation(id);
+    unwrap(await deleteAutomation(id));
     router.refresh();
   }
 
@@ -153,7 +154,7 @@ function AutomationBuilderModal({ workspaceId, onClose, onCreated }: { workspace
     if (!text.trim()) { setError("Describe qué quieres automatizar."); return; }
     setGenerating(true);
     setError("");
-    const result = await proposeAutomationFromText(workspaceId, text.trim());
+    const result = unwrap(await proposeAutomationFromText(workspaceId, text.trim()));
     setGenerating(false);
     if (!result.proposal) { setError(result.error ?? "Error desconocido."); return; }
     setProposal(result.proposal);
@@ -163,7 +164,7 @@ function AutomationBuilderModal({ workspaceId, onClose, onCreated }: { workspace
     if (!proposal) return;
     setSaving(true);
     try {
-      await createAutomationFromProposal(workspaceId, proposal);
+      unwrap(await createAutomationFromProposal(workspaceId, proposal));
       onCreated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo crear la automatización.");

@@ -10,6 +10,7 @@ import {
   type CampaignType, type CampaignChannel,
 } from "@/app/actions/campaigns";
 import { ModalShell, FieldLabel } from "@/components/agentes/action-modals";
+import { unwrap } from "@/lib/action-result";
 
 type Campaign = {
   id: string; name: string; type: string; status: string; channel: string;
@@ -42,16 +43,16 @@ export function CampanasClient({ workspaceId, campaigns, leadCount }: { workspac
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Campaign | null>(null);
 
-  async function handlePause(id: string) { await setCampaignStatus(id, "PAUSADA"); router.refresh(); }
-  async function handleResume(id: string) { await setCampaignStatus(id, "PROGRAMADA"); router.refresh(); }
+  async function handlePause(id: string) { unwrap(await setCampaignStatus(id, "PAUSADA")); router.refresh(); }
+  async function handleResume(id: string) { unwrap(await setCampaignStatus(id, "PROGRAMADA")); router.refresh(); }
   async function handleCancel(id: string) {
     if (!confirm("¿Cancelar esta campaña?")) return;
-    await setCampaignStatus(id, "CANCELADA");
+    unwrap(await setCampaignStatus(id, "CANCELADA"));
     router.refresh();
   }
   async function handleDelete(id: string) {
     if (!confirm("¿Eliminar esta campaña? Esta acción no se puede deshacer.")) return;
-    await deleteCampaign(id);
+    unwrap(await deleteCampaign(id));
     router.refresh();
   }
 
@@ -164,8 +165,8 @@ function CampaignModal({ workspaceId, editing, onClose, onSaved }: {
       scheduledAt: scheduledAt || null,
     };
     try {
-      if (editing) await updateCampaign(editing.id, payload);
-      else await createCampaign(workspaceId, payload);
+      if (editing) unwrap(await updateCampaign(editing.id, payload));
+      else unwrap(await createCampaign(workspaceId, payload));
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar la campaña.");
