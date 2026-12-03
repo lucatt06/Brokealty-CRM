@@ -23,7 +23,7 @@ function moneyByCurrency(rows: MoneyRow[]) {
 
 export default async function DashboardPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
   // Un agente solo ve lo suyo; administradores ven todo el workspace.
   const own = ctx.role === "AGENTE" ? ctx.user.id : null;

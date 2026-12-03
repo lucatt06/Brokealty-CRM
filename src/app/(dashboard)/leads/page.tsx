@@ -6,7 +6,7 @@ import { Topbar } from "@/components/layout/topbar";
 
 export default async function LeadsPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [leads, users] = await Promise.all([

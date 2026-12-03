@@ -11,7 +11,7 @@ function computeDaysListed(listedAt: Date | null, createdAt: Date, soldDate: Dat
 
 export default async function InventarioPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [properties, tags, members] = await Promise.all([

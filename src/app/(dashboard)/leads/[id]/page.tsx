@@ -5,7 +5,7 @@ import { LeadDetailClient } from "@/components/leads/lead-detail-client";
 
 export default async function LeadDetailPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [lead, users, pipeline] = await Promise.all([

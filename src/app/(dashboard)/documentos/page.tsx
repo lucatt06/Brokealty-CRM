@@ -5,7 +5,7 @@ import { DocumentosListClient } from "@/components/operation-documents/documento
 
 export default async function DocumentosPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [documents, leads] = await Promise.all([
     prisma.operationDocument.findMany({

@@ -5,7 +5,7 @@ import { TasksClient } from "@/components/tareas/tasks-client";
 
 export default async function TareasPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [tasks, leads, workspaceUsers] = await Promise.all([

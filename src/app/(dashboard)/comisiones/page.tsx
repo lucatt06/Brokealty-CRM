@@ -5,7 +5,7 @@ import { ComisionesClient } from "@/components/comisiones/comisiones-client";
 
 export default async function ComisionesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
   const isAdmin = ctx.role === "ADMIN" || ctx.isSuperAdmin;
 

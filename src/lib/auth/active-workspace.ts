@@ -56,7 +56,8 @@ export const getActiveWorkspace = cache(async (): Promise<ActiveWorkspaceContext
     };
   }
 
-  const membership = memberships.find((m) => m.isActive);
+  // Una inmobiliaria suspendida por el Super Admin bloquea el acceso de todo su equipo.
+  const membership = memberships.find((m) => m.isActive && m.workspace.isActive);
   if (!membership) return null;
 
   return {
@@ -74,3 +75,23 @@ export async function listAllWorkspacesForSwitcher() {
   });
   return workspaces;
 }
+
+/**
+ * Por qué un usuario con sesión válida no tiene workspace al que entrar
+ * (se muestra en /sin-acceso y al iniciar sesión).
+ */
+export async function accessIssueForUser(userId: string): Promise<"SUSPENDED" | "NO_MEMBERSHIP" | null> {
+  const memberships = await prisma.workspaceUser.findMany({
+    where: { userId },
+    select: { role: true, isActive: true, workspace: { select: { isActive: true } } },
+  });
+  if (memberships.some((m) => m.role === "SUPER_ADMIN")) return null;
+  if (memberships.some((m) => m.isActive && m.workspace.isActive)) return null;
+  if (memberships.some((m) => m.isActive && !m.workspace.isActive)) return "SUSPENDED";
+  return "NO_MEMBERSHIP";
+}
+
+export const ACCESS_ISSUE_MESSAGE = {
+  SUSPENDED: "La cuenta de tu inmobiliaria está suspendida. Contacta al administrador de la plataforma.",
+  NO_MEMBERSHIP: "Tu acceso a la inmobiliaria fue desactivado. Pide a un administrador que te reactive.",
+} as const;

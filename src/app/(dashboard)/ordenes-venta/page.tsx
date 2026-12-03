@@ -5,7 +5,7 @@ import { SalesOrdersListClient } from "@/components/sales-orders/sales-orders-li
 
 export default async function SalesOrdersPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [orders, pendingProcedures] = await Promise.all([
     prisma.salesOrder.findMany({

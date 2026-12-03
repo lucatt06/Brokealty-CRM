@@ -7,7 +7,7 @@ import { CampanasClient } from "@/components/campanas/campanas-client";
 
 export default async function CampanasPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [campaigns, leadCount, tags, stages] = await Promise.all([

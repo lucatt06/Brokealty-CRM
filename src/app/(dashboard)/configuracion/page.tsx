@@ -6,7 +6,7 @@ import { ConfiguracionClient } from "@/components/configuracion/configuracion-cl
 
 export default async function ConfiguracionPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [workspace, fullUser, members, websiteConfig, contractTemplates, authorizationRules] = await Promise.all([
     prisma.workspace.findUnique({ where: { id: ctx.workspace.id } }),

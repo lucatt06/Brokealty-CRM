@@ -8,7 +8,7 @@ const AI_BOOKING_PREFIX = "Cita agendada por el agente IA";
 
 export default async function AgentesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
   const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
 

@@ -6,7 +6,7 @@ import { unwrap } from "@/lib/action-result";
 
 export default async function AutomatizacionesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const automations = unwrap(await listAutomations(ctx.workspace.id));
 

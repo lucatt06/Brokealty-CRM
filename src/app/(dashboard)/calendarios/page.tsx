@@ -5,7 +5,7 @@ import { CalendarClient } from "@/components/calendarios/calendar-client";
 
 export default async function CalendariosPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const now = new Date();

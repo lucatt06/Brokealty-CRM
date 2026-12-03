@@ -5,7 +5,7 @@ import { BroPageClient } from "@/components/bro/bro-page-client";
 
 export default async function BroPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const threads = await prisma.broThread.findMany({
     where: { workspaceId: ctx.workspace.id, userId: ctx.user.id },
     orderBy: { updatedAt: "desc" }, take: 100,

@@ -5,7 +5,7 @@ import { KnowledgeBaseDetailClient } from "@/components/agentes/knowledge-base-d
 
 export default async function KnowledgeBaseDetailPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   if (ctx.role === "AGENTE") notFound();
 
   const kb = await prisma.knowledgeBase.findFirst({

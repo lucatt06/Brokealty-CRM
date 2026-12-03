@@ -5,7 +5,7 @@ import { QuotesClient } from "@/components/quotes/quotes-client";
 
 export default async function QuotesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [quotes, leads, properties, deals] = await Promise.all([

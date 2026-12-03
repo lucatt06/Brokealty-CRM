@@ -5,7 +5,7 @@ import { KanbanBoard } from "@/components/pipeline/kanban-board";
 
 export default async function NegociosPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [pipeline, leads, properties, workspaceUsers] = await Promise.all([

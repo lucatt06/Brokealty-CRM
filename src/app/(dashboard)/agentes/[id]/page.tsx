@@ -7,7 +7,7 @@ import { unwrap } from "@/lib/action-result";
 
 export default async function AgentEditorPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   if (ctx.role === "AGENTE") notFound(); // la configuración de agentes IA es solo para administradores
 
   const agent = await prisma.aIAgent.findFirst({

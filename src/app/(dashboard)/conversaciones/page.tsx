@@ -5,7 +5,7 @@ import { ConversacionesClient } from "@/components/conversaciones/conversaciones
 
 export default async function ConversacionesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const [conversations, pipeline, properties] = await Promise.all([

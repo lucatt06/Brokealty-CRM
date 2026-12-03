@@ -5,7 +5,7 @@ import { DdcListClient } from "@/components/due-diligence/ddc-list-client";
 
 export default async function DebidaDiligenciaPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const isAdmin = ctx.role === "ADMIN" || ctx.isSuperAdmin;
 
   const records = await prisma.customerDueDiligence.findMany({

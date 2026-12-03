@@ -7,7 +7,7 @@ import { unwrap } from "@/lib/action-result";
 
 export default async function IntegracionesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const integrations = unwrap(await listIntegrations(ctx.workspace.id));
 

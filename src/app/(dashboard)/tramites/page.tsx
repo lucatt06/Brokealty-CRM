@@ -5,7 +5,7 @@ import { TramitesListClient } from "@/components/post-sale-procedures/tramites-l
 
 export default async function TramitesPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [procedures, members] = await Promise.all([
     prisma.postSaleProcedure.findMany({

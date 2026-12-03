@@ -5,7 +5,7 @@ import { SalesOrderDetailClient } from "@/components/sales-orders/sales-order-de
 
 export default async function SalesOrderDetailPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const order = await prisma.salesOrder.findFirst({

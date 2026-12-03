@@ -38,7 +38,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [badges, allWorkspaces] = await Promise.all([
     getSidebarBadges(ctx.workspace.id),

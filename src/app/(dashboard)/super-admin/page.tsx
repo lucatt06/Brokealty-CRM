@@ -5,10 +5,10 @@ import { SuperAdminClient } from "@/components/super-admin/super-admin-client";
 
 export default async function SuperAdminPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   if (!ctx.isSuperAdmin) redirect("/dashboard");
 
   const overview = await getSuperAdminOverview();
 
-  return <SuperAdminClient overview={overview} />;
+  return <SuperAdminClient overview={overview} activeWorkspaceId={ctx.workspace.id} />;
 }

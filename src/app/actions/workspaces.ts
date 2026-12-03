@@ -53,6 +53,7 @@ async function switchActiveWorkspace__impl(workspaceId: string) {
   if (!ctx?.isSuperAdmin) throw new UserError("Solo un Super Admin puede cambiar de tenant.");
 
   const target = await prisma.workspace.findUnique({ where: { id: workspaceId } });
+  if (!target) throw new UserError("Ese tenant ya no existe.");
 
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_WORKSPACE_COOKIE, workspaceId, { httpOnly: true, sameSite: "lax", path: "/" });
@@ -263,7 +264,7 @@ async function duplicateTenant__impl(sourceWorkspaceId: string, newName: string)
 
 // ── Suspender / Reactivar tenant ────────────────────────────────
 
-export async function setTenantActive(workspaceId: string, isActive: boolean) {
+async function setTenantActive__impl(workspaceId: string, isActive: boolean) {
   const ctx = await requireSuperAdmin();
   const target = await prisma.workspace.update({ where: { id: workspaceId }, data: { isActive } });
 
@@ -302,7 +303,8 @@ async function deleteTenant__impl(workspaceId: string, confirmName: string) {
 
 // ── Cambiar plan ─────────────────────────────────────────────────
 
-export async function updateTenantPlan(workspaceId: string, plan: "STARTER" | "PRO" | "ENTERPRISE") {
+async function updateTenantPlan__impl(workspaceId: string, plan: "STARTER" | "PRO" | "ENTERPRISE") {
+  if (!["STARTER", "PRO", "ENTERPRISE"].includes(plan)) throw new UserError("Plan inválido.");
   const ctx = await requireSuperAdmin();
   const target = await prisma.workspace.update({ where: { id: workspaceId }, data: { plan } });
 
@@ -321,3 +323,5 @@ export async function switchActiveWorkspace(...args: Parameters<typeof switchAct
 export async function createTenant(...args: Parameters<typeof createTenant__impl>) { return safeAction(() => createTenant__impl(...args)); }
 export async function duplicateTenant(...args: Parameters<typeof duplicateTenant__impl>) { return safeAction(() => duplicateTenant__impl(...args)); }
 export async function deleteTenant(...args: Parameters<typeof deleteTenant__impl>) { return safeAction(() => deleteTenant__impl(...args)); }
+export async function setTenantActive(...args: Parameters<typeof setTenantActive__impl>) { return safeAction(() => setTenantActive__impl(...args)); }
+export async function updateTenantPlan(...args: Parameters<typeof updateTenantPlan__impl>) { return safeAction(() => updateTenantPlan__impl(...args)); }

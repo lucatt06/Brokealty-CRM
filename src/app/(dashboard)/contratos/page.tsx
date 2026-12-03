@@ -5,7 +5,7 @@ import { ContratosListClient } from "@/components/contracts/contratos-list-clien
 
 export default async function ContratosPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const isAdmin = ctx.role === "ADMIN" || ctx.isSuperAdmin;
 
   const contracts = await prisma.contract.findMany({

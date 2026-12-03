@@ -30,10 +30,15 @@ export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
   async function handleSwitch(id: string) {
     if (id === workspace.id) { setOpen(false); return; }
     setSwitching(true);
-    unwrap(await switchActiveWorkspace(id));
-    setOpen(false);
-    setSwitching(false);
-    router.refresh();
+    try {
+      unwrap(await switchActiveWorkspace(id));
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo cambiar de tenant.");
+    } finally {
+      setSwitching(false);
+    }
   }
 
   return (
@@ -164,7 +169,7 @@ function CreateTenantModal({ onClose, onCreated }: { onClose: () => void; onCrea
         </div>
         <div className="p-5 space-y-2">
           <label className="text-[12px] font-semibold text-gray-700 block">Nombre del negocio</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. AutoMax RD"
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Inmobiliaria Caribe"
             className="w-full border border-gray-200 rounded-md px-3 py-2 text-[13px] outline-none focus:border-primary" autoFocus />
           {error && <p className="text-[11.5px] text-red-500">{error}</p>}
         </div>
@@ -206,7 +211,7 @@ function DuplicateTenantModal({ source, onClose, onDuplicated }: { source: Works
         transition={{ type: "spring", stiffness: 380, damping: 32 }} onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-gray-100">
           <h2 className="text-[15px] font-bold text-gray-900">Duplicar &quot;{source.name}&quot;</h2>
-          <p className="text-[11.5px] text-gray-400">Copia pipeline, agentes IA, automatizaciones, knowledge base y tags — sin leads, propiedades ni conversaciones</p>
+          <p className="text-[11.5px] text-gray-400">Copia pipeline, agentes IA, automatizaciones, base de conocimiento y etiquetas — sin leads, propiedades ni conversaciones</p>
         </div>
         <div className="p-5 space-y-2">
           <label className="text-[12px] font-semibold text-gray-700 block">Nombre del nuevo tenant</label>
@@ -238,7 +243,7 @@ function TenantDetailsModal({ tenant, onClose, onChanged }: { tenant: WorkspaceL
     setSavingPlan(true);
     setError("");
     try {
-      await updateTenantPlan(tenant.id, plan as "STARTER" | "PRO" | "ENTERPRISE");
+      unwrap(await updateTenantPlan(tenant.id, plan as "STARTER" | "PRO" | "ENTERPRISE"));
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cambiar el plan.");
@@ -250,7 +255,7 @@ function TenantDetailsModal({ tenant, onClose, onChanged }: { tenant: WorkspaceL
     setTogglingActive(true);
     setError("");
     try {
-      await setTenantActive(tenant.id, !tenant.isActive);
+      unwrap(await setTenantActive(tenant.id, !tenant.isActive));
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cambiar el estado.");

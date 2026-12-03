@@ -15,6 +15,10 @@ import { Badge } from "@/components/ui/badge";
 import { Topbar } from "@/components/layout/topbar";
 import { cn } from "@/lib/utils";
 import type { SuperAdminOverview } from "@/app/actions/super-admin";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { switchActiveWorkspace } from "@/app/actions/workspaces";
+import { unwrap } from "@/lib/action-result";
 
 const container = {
   hidden: { opacity: 0 },
@@ -58,7 +62,21 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleString("es-DO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-export function SuperAdminClient({ overview }: { overview: SuperAdminOverview }) {
+export function SuperAdminClient({ overview, activeWorkspaceId }: { overview: SuperAdminOverview; activeWorkspaceId: string }) {
+  const router = useRouter();
+  const [entering, setEntering] = useState<string | null>(null);
+
+  async function enter(id: string) {
+    setEntering(id);
+    try {
+      unwrap(await switchActiveWorkspace(id));
+      router.push("/dashboard");
+      router.refresh();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "No se pudo entrar a este tenant.");
+      setEntering(null);
+    }
+  }
   const maxTokens = Math.max(1, ...overview.usageByWorkspace.map((u) => u.totalInputTokens + u.totalOutputTokens));
 
   const metrics = [
@@ -111,7 +129,7 @@ export function SuperAdminClient({ overview }: { overview: SuperAdminOverview })
                 <CardContent className="px-4 pb-4">
                   <div className="space-y-1.5">
                     {overview.tenants.map((t) => (
-                      <div key={t.id} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
+                      <div key={t.id} data-tenant={t.name} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
                         <div className="flex-1 min-w-0">
                           <p className="text-[13px] font-medium truncate">{t.name}</p>
                           <p className="text-[11px] text-muted-foreground">{t.leads} leads · {t.conversations} conversaciones</p>
@@ -130,10 +148,24 @@ export function SuperAdminClient({ overview }: { overview: SuperAdminOverview })
                         >
                           {t.isActive ? "Activo" : "Suspendido"}
                         </Badge>
+                        {t.id === activeWorkspaceId ? (
+                          <span className="text-[11px] text-muted-foreground shrink-0 w-12 text-right">Actual</span>
+                        ) : (
+                          <button
+                            onClick={() => enter(t.id)}
+                            disabled={entering !== null}
+                            className="text-[11px] font-medium text-primary hover:underline shrink-0 w-12 text-right disabled:opacity-50"
+                          >
+                            {entering === t.id ? "…" : "Entrar"}
+                          </button>
+                        )}
                       </div>
                     ))}
                     {overview.tenants.length === 0 && (
                       <p className="text-[12px] text-muted-foreground py-4 text-center">Sin tenants todavía.</p>
+                    )}
+                    {overview.tenants.length > 0 && (
+                      <p className="text-[11px] text-muted-foreground pt-1">Para crear, duplicar, suspender, cambiar el plan o eliminar un tenant usa el selector de arriba a la izquierda (⋮ → Detalles).</p>
                     )}
                   </div>
                 </CardContent>

@@ -5,7 +5,7 @@ import { PaginaWebTab } from "@/components/pagina-web/pagina-web-tab";
 
 export default async function PaginaWebPage() {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
 
   const [workspace, websiteConfig] = await Promise.all([
     prisma.workspace.findUnique({ where: { id: ctx.workspace.id }, select: { slug: true } }),

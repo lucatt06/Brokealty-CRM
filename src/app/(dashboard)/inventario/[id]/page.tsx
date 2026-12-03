@@ -5,7 +5,7 @@ import { PropertyDetailClient } from "@/components/inventario/property-detail-cl
 
 export default async function PropertyDetailPage({ params }: { params: { id: string } }) {
   const ctx = await getActiveWorkspace();
-  if (!ctx) redirect("/login");
+  if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
 
   const property = await prisma.property.findFirst({

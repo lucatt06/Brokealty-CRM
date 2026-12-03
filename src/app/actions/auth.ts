@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, signSession } from "@/lib/auth/session";
 import { createUserWithWorkspace } from "@/lib/auth/provision";
+import { ACCESS_ISSUE_MESSAGE, accessIssueForUser } from "@/lib/auth/active-workspace";
 import { clientIp, rateLimit } from "@/lib/auth/rate-limit";
 import { RESET_TOKEN_TTL_MS, appBaseUrl, createPasswordToken, hashToken, sendAuthEmail } from "@/lib/auth/tokens";
 
@@ -40,6 +41,9 @@ export async function login(email: string, password: string): Promise<ActionResu
   // Siempre se hace un bcrypt.compare (aunque el usuario no exista) para que el tiempo de respuesta no delate qué correos están registrados.
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH).then((ok) => ok && !!user?.passwordHash);
   if (!user || !valid) return { error: "Correo o contraseña incorrectos" };
+
+  const issue = await accessIssueForUser(user.id);
+  if (issue) return { error: ACCESS_ISSUE_MESSAGE[issue] };
 
   await startSession(user.id);
   return { ok: true };
