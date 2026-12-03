@@ -25,7 +25,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { LogOut, UserCircle, LifeBuoy, ChevronsUpDown } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CommandPalette } from "@/components/layout/command-palette";
+import { NotificationsBell } from "@/components/layout/notifications-bell";
+import { logout } from "@/app/actions/auth";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { useUnreadConversationsBadge } from "@/components/layout/unread-badge-context";
 
@@ -75,7 +80,15 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
   isSuperAdmin?: boolean;
 }) {
   const pathname = usePathname();
-  const [, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Ctrl+K / ⌘K abre el buscador desde cualquier página.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen((v) => !v); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // El de Conversaciones viene del contexto (se actualiza al instante al abrir un chat);
   // el resto de badges sigue viniendo del servidor tal cual.
   const { count: liveUnreadConversaciones } = useUnreadConversationsBadge();
@@ -92,9 +105,10 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
             <Building2 className="h-4 w-4 text-white" />
           </div>
-          <span className="text-[15px] font-bold tracking-tight text-foreground">
+          <span className="flex-1 text-[15px] font-bold tracking-tight text-foreground">
             Brokealty CRM
           </span>
+          <NotificationsBell />
         </div>
 
         {/* Workspace selector */}
@@ -143,9 +157,18 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
         <NavSection label="Configuración" items={[{ label: "Configuración", href: "/configuracion", icon: Settings }]} pathname={pathname} />
       </nav>
 
-      {/* Footer */}
-      <div className="border-t border-sidebar-border px-3 py-3">
-        <div className="flex items-center gap-2">
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} pages={[
+        { label: "Dashboard", href: "/dashboard" }, { label: "Habla con Bro", href: "/bro" },
+        ...navGroups.flatMap((g) => g.items.map((i) => ({ label: i.label, href: i.href }))),
+        ...adminItems.map((i) => ({ label: i.label, href: i.href })),
+        { label: "Comisiones", href: "/comisiones" }, { label: "Configuración", href: "/configuracion" },
+      ]} />
+
+      {/* Footer: menú del usuario */}
+      <div className="border-t border-sidebar-border px-2 py-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+        <button type="button" aria-label="Menú de usuario" className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted">
           <div className="relative">
             <Avatar className="h-7 w-7">
               <AvatarFallback className="text-[11px] bg-muted">
@@ -158,7 +181,16 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
             <p className="truncate text-xs font-medium text-foreground">{currentUser?.name ?? "Sin sesión"}</p>
             <p className="text-[10px] text-muted-foreground">{currentUser ? (ROLE_LABEL[currentUser.role] ?? currentUser.role) : ""}</p>
           </div>
-        </div>
+          <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="w-52">
+            <DropdownMenuItem asChild><Link href="/configuracion?tab=perfil" className="cursor-pointer gap-2"><UserCircle className="h-4 w-4" /> Mi perfil</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link href="/bro" className="cursor-pointer gap-2"><LifeBuoy className="h-4 w-4" /> Ayuda (pregúntale a Bro)</Link></DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void logout()} className="cursor-pointer gap-2 text-red-600 focus:text-red-600"><LogOut className="h-4 w-4" /> Cerrar sesión</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </aside>
   );

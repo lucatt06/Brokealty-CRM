@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Building2, User, Users, Plus, Shield, MoreVertical, Check, Globe, FileSignature, Trash2 } from "lucide-react";
@@ -48,7 +50,9 @@ export function ConfiguracionClient({ workspace, currentUser, members, websiteCo
   workspace: WorkspaceInfo; currentUser: CurrentUser; members: Member[]; websiteConfig: WebsiteConfigInfo; workspaceSlug: string;
   contractTemplates: ContractTemplateInfo[]; authorizationRules: AuthorizationRuleInfo[];
 }) {
-  const [tab, setTab] = useState<Tab>("general");
+  // ?tab=perfil abre directo esa pestaña (enlace "Mi perfil" del menú del usuario).
+  const initialTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(initialTab === "perfil" || initialTab === "equipo" || initialTab === "pagina-web" || initialTab === "contratos" ? initialTab : "general");
   const canManageTeam = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "ADMIN";
 
   return (
