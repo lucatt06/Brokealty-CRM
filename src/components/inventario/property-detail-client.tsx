@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Building2, MapPin, ExternalLink } from "lucide-react";
+import { ArrowLeft, Pencil, Building2, MapPin, ExternalLink } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { STATUS_CFG, primaryPhoto, priceLabel } from "@/components/inventario/inventario-client";
@@ -52,6 +52,10 @@ export function PropertyDetailClient({ property }: { property: Property }) {
         </button>
         <h1 className="text-[14px] font-semibold text-foreground truncate">{property.title}</h1>
         <Badge className={cn("text-[11px] border font-medium shrink-0", cfg.bg, cfg.color, cfg.border)}>{cfg.label}</Badge>
+        <button onClick={() => router.push(`/inventario?editar=${property.id}`)}
+          className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] font-medium hover:bg-muted">
+          <Pencil className="h-3.5 w-3.5" /> Editar
+        </button>
       </div>
 
       <div className="flex flex-1 overflow-hidden">

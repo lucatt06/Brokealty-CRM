@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, type DragEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus, Search, X, ChevronDown, Star, Copy, Trash2, Edit2, MoreHorizontal, Building2,
   BedDouble, Bath, Ruler, MapPin, Image as ImageIcon, LayoutGrid, List as ListIcon,
@@ -96,8 +96,8 @@ function friendlyError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (msg.includes("Unique constraint") && msg.includes("sku")) return "Ese código ya está en uso por otra propiedad.";
   if (msg.includes("Unique constraint")) return "Ese valor ya existe en otra propiedad.";
-  if (msg.includes("título")) return msg;
-  return "Ocurrió un error al guardar. Intenta de nuevo.";
+  if (!msg || /An error occurred|prisma|Invalid `|\bat \w+ \(/i.test(msg)) return "Ocurrió un error al guardar. Intenta de nuevo.";
+  return msg;
 }
 
 const numOrNull = (v: number | "") => (v === "" ? null : Number(v));
@@ -335,7 +335,7 @@ function PropertyPanel({ property, tags, members, onClose }: {
 
   async function handleResolveMaps() {
     setMapsBusy(true); setMapsError("");
-    const result = await resolveMapsLink(mapsInput);
+    const result = await resolveMapsLink(mapsInput).catch(() => ({ ok: false as const, error: "No se pudo leer el enlace." }));
     setMapsBusy(false);
     if (!result.ok) { setMapsError(result.error); return; }
     setForm((f) => ({ ...f, latitude: result.latitude, longitude: result.longitude }));
@@ -363,51 +363,65 @@ function PropertyPanel({ property, tags, members, onClose }: {
     const input = photoUrlInput.trim();
     if (!input) return;
     setPhotoUrlInput(""); setPhotoError(""); setPhotoBusy(true);
-    const result = await resolvePhotoUrl(input);
-    setPhotoBusy(false);
-    if (!result.url) { setPhotoError(result.error ?? "Error desconocido."); return; }
-    await addResolvedPhoto(result.url);
+    try {
+      const result = await resolvePhotoUrl(input);
+      if (!result.url) { setPhotoError(result.error ?? "No se pudo usar ese enlace."); return; }
+      await addResolvedPhoto(result.url);
+    } catch (e) {
+      setPhotoError(friendlyError(e));
+    } finally {
+      setPhotoBusy(false);
+    }
   }
   async function handleFileUpload(files: FileList | File[]) {
     setPhotoError(""); setPhotoBusy(true);
-    for (const file of Array.from(files)) {
-      const fd = new FormData();
-      fd.append("file", file);
-      const result = await uploadPropertyPhotoFile(fd);
-      if (!result.url) { setPhotoError(result.error ?? "Error desconocido."); continue; }
-      await addResolvedPhoto(result.url);
+    try {
+      for (const file of Array.from(files)) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const result = await uploadPropertyPhotoFile(fd);
+        if (!result.url) { setPhotoError(result.error ?? "No se pudo subir la foto."); continue; }
+        await addResolvedPhoto(result.url);
+      }
+    } catch (e) {
+      setPhotoError(friendlyError(e));
+    } finally {
+      setPhotoBusy(false);
     }
-    setPhotoBusy(false);
   }
   function handleDrop(e: DragEvent) {
     e.preventDefault(); setDragOver(false);
     if (e.dataTransfer.files?.length) handleFileUpload(e.dataTransfer.files);
   }
-  async function handleRemovePhoto(photoId: string) { await removePropertyPhoto(photoId); router.refresh(); }
-  async function handleSetPrimary(propertyId: string, photoId: string) { await setPrimaryPhoto(propertyId, photoId); router.refresh(); }
+  async function photoOp(fn: () => Promise<unknown>) {
+    setPhotoError("");
+    try { await fn(); router.refresh(); } catch (e) { setPhotoError(friendlyError(e)); }
+  }
+  async function handleRemovePhoto(photoId: string) { await photoOp(() => removePropertyPhoto(photoId)); }
+  async function handleSetPrimary(propertyId: string, photoId: string) { await photoOp(() => setPrimaryPhoto(propertyId, photoId)); }
   async function handleMovePhoto(photos: Photo[], index: number, dir: -1 | 1) {
     const target = index + dir;
     if (target < 0 || target >= photos.length) return;
     const reordered = [...photos];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-    unwrap(await reorderPropertyPhotos(reordered.map((p) => p.id)));
-    router.refresh();
+    await photoOp(async () => unwrap(await reorderPropertyPhotos(reordered.map((p) => p.id))));
   }
 
   async function handleToggleTag(tagId: string) {
     const next = selectedTagIds.includes(tagId) ? selectedTagIds.filter((id) => id !== tagId) : [...selectedTagIds, tagId];
     setSelectedTagIds(next);
-    if (isEdit && property) { await setPropertyTags(property.id, next); router.refresh(); }
+    if (isEdit && property) await photoOp(() => setPropertyTags(property.id, next));
   }
   async function handleCreateTag() {
     const name = newTagName.trim();
     if (!name) return;
     setNewTagName("");
-    const tag = await createTag(name, TAG_PALETTE[tags.length % TAG_PALETTE.length]);
-    const next = [...selectedTagIds, tag.id];
-    setSelectedTagIds(next);
-    if (isEdit && property) await setPropertyTags(property.id, next);
-    router.refresh();
+    await photoOp(async () => {
+      const tag = await createTag(name, TAG_PALETTE[tags.length % TAG_PALETTE.length]);
+      const next = [...selectedTagIds, tag.id];
+      setSelectedTagIds(next);
+      if (isEdit && property) await setPropertyTags(property.id, next);
+    });
   }
 
   async function handleSave() {
@@ -755,7 +769,9 @@ export function InventarioClient({ properties, tags, members }: {
   const [cityFilter, setCityFilter] = useState("");
   const [sortField, setSortField] = useState<SortField>("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [panelId, setPanelId] = useState<string | "new" | null>(null);
+  const searchParams = useSearchParams();
+  // /inventario?editar=<id> abre el editor directo (botón "Editar" de la ficha)
+  const [panelId, setPanelId] = useState<string | "new" | null>(() => searchParams.get("editar"));
   const [deleting, setDeleting] = useState<Property | null>(null);
   const [closing, setClosing] = useState<{ property: Property; status: "VENDIDO" | "ALQUILADO" } | null>(null);
 
@@ -788,23 +804,24 @@ export function InventarioClient({ properties, tags, members }: {
     if (sortField === field) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortField(field); setSortDir("desc"); }
   }
+  async function act(fn: () => Promise<unknown>, fallback: string) {
+    try { await fn(); router.refresh(); return true; }
+    catch (e) { const m = friendlyError(e); alert(m.startsWith("Ocurrió un error") ? fallback : m); return false; }
+  }
   async function handleStatusChange(p: Property, s: PropertyStatus) {
     if ((s === "VENDIDO" || s === "ALQUILADO") && p.status !== s) { setClosing({ property: p, status: s }); return; }
-    await updatePropertyStatus(p.id, s);
-    router.refresh();
+    await act(() => updatePropertyStatus(p.id, s), "No se pudo cambiar el estado.");
   }
   async function confirmClose() {
     if (!closing) return;
-    await updatePropertyStatus(closing.property.id, closing.status);
+    await act(() => updatePropertyStatus(closing.property.id, closing.status), "No se pudo cambiar el estado.");
     setClosing(null);
-    router.refresh();
   }
-  async function handleDuplicate(p: Property) { await duplicateProperty(p.id); router.refresh(); }
+  async function handleDuplicate(p: Property) { await act(() => duplicateProperty(p.id), "No se pudo duplicar la propiedad."); }
   async function handleDelete(p: Property) {
-    await deleteProperty(p.id);
+    const ok = await act(() => deleteProperty(p.id), "No se pudo eliminar la propiedad.");
     setDeleting(null);
-    if (panelId === p.id) setPanelId(null);
-    router.refresh();
+    if (ok && panelId === p.id) setPanelId(null);
   }
 
   const selectCls = "h-8 border border-gray-200 rounded-lg bg-white px-2 text-[12px] text-gray-600 outline-none";
