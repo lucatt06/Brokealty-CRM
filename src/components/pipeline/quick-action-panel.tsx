@@ -4,11 +4,14 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, Phone, MessageCircle, Tag, FileText, CheckSquare, Calendar,
-  PhoneOff, Voicemail, Send, Upload, Check,
+  PhoneOff, Voicemail, Send, Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { addNote, createTask, createAppointment } from "@/app/actions/leads";
+import { addNote, createTask, createAppointment, addTagToLead } from "@/app/actions/leads";
+import { sendMessageToLead } from "@/app/actions/conversaciones";
+import { unwrap } from "@/lib/action-result";
+import { LeadDocuments } from "@/components/shared/lead-documents";
 import { useRouter } from "next/navigation";
 
 export type ActionType = "call" | "message" | "tag" | "document" | "task" | "appointment";
@@ -53,10 +56,15 @@ function CallPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) 
       duration ? `Duración: ${duration} min` : null,
       notes ? notes : null,
     ].filter(Boolean);
-    await addNote(deal.workspaceId, deal.lead.id, parts.join(" · "));
-    router.refresh();
-    setSaving(false);
-    onClose();
+    try {
+      await addNote(deal.workspaceId, deal.lead.id, parts.join(" · "));
+      router.refresh();
+      onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -105,23 +113,29 @@ function CallPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) 
 // ── Message Panel ────────────────────────────────────────
 function MessagePanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) {
   const router = useRouter();
-  const [channel, setChannel] = useState<"whatsapp" | "sms" | "email">("whatsapp");
+  const [channel, setChannel] = useState<"whatsapp" | "email">("whatsapp");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const channels = [
     { id: "whatsapp" as const, label: "WhatsApp", emoji: "💬" },
-    { id: "sms" as const,      label: "SMS",       emoji: "📱" },
     { id: "email" as const,    label: "Email",     emoji: "✉️" },
   ];
 
   async function send() {
     if (!message.trim()) return;
-    setSaving(true);
-    await addNote(deal.workspaceId, deal.lead.id, `${channel === "whatsapp" ? "💬" : channel === "sms" ? "📱" : "✉️"} Mensaje enviado (${channel}): ${message}`);
-    router.refresh();
-    setSaving(false);
-    onClose();
+    setSaving(true); setError("");
+    try {
+      const r = unwrap(await sendMessageToLead(deal.lead.id, channel, message.trim()));
+      if (!r.ok) { setError(r.error); return; }
+      router.refresh();
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo enviar el mensaje.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -157,11 +171,12 @@ function MessagePanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void 
       <div>
         <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Mensaje</p>
         <textarea value={message} onChange={e => setMessage(e.target.value)}
-          placeholder={`Escribe tu mensaje de ${channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "correo"}…`}
+          placeholder={`Escribe tu mensaje de ${channel === "whatsapp" ? "WhatsApp" : "correo"}…`}
           rows={4}
           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary bg-white resize-none" />
       </div>
 
+      {error && <p className="text-[12px] text-red-600">{error}</p>}
       <Button onClick={send} disabled={saving || !message.trim()} className="w-full h-9 gap-2">
         <Send className="h-3.5 w-3.5" />
         {saving ? "Enviando…" : "Enviar mensaje"}
@@ -197,14 +212,19 @@ function TagPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) {
   }
 
   async function save() {
-    const tags = [...selected];
+    const tags = PRESET_TAGS.filter(t => selected.has(t.id)).map(t => t.label);
     if (custom.trim()) tags.push(custom.trim());
     if (!tags.length) return;
     setSaving(true);
-    await addNote(deal.workspaceId, deal.lead.id, `🏷️ Etiquetas asignadas: ${tags.join(", ")}`);
-    router.refresh();
-    setSaving(false);
-    onClose();
+    try {
+      for (const t of tags) unwrap(await addTagToLead(deal.workspaceId, deal.lead.id, t));
+      router.refresh();
+      onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudieron guardar las etiquetas.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -242,43 +262,8 @@ function TagPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) {
 }
 
 // ── Document Panel ───────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- deal/onClose reservados para cuando se implemente subida real
-function DocumentPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) {
-  const [dragging, setDragging] = useState(false);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div
-        onDragEnter={() => setDragging(true)}
-        onDragLeave={() => setDragging(false)}
-        onDrop={e => { e.preventDefault(); setDragging(false); }}
-        onDragOver={e => e.preventDefault()}
-        className={cn(
-          "border-2 border-dashed rounded-xl p-8 flex flex-col items-center gap-3 transition-colors",
-          dragging ? "border-primary bg-primary/5" : "border-gray-200 bg-gray-50"
-        )}>
-        <div className="h-12 w-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center shadow-sm">
-          <Upload className="h-5 w-5 text-gray-400" />
-        </div>
-        <div className="text-center">
-          <p className="text-[13px] font-medium text-gray-700">Arrastra archivos aquí</p>
-          <p className="text-[11px] text-gray-400 mt-0.5">PDF, JPG, PNG — hasta 10 MB</p>
-        </div>
-        <label className="cursor-pointer">
-          <input type="file" className="hidden" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" />
-          <span className="text-[12px] text-primary font-medium hover:underline">Seleccionar archivos</span>
-        </label>
-      </div>
-
-      <div className="rounded-xl border border-gray-100 p-3.5 bg-gray-50">
-        <p className="text-[11px] text-gray-400 text-center">Sin documentos adjuntos</p>
-      </div>
-
-      <p className="text-[10px] text-gray-300 text-center">
-        La gestión de documentos estará disponible próximamente
-      </p>
-    </div>
-  );
+function DocumentPanel({ deal }: { deal: PanelDeal; onClose: () => void }) {
+  return <LeadDocuments workspaceId={deal.workspaceId} leadId={deal.lead.id} />;
 }
 
 // ── Task Panel ───────────────────────────────────────────
@@ -299,10 +284,15 @@ function TaskPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => void }) 
   async function save() {
     if (!title.trim()) return;
     setSaving(true);
-    await createTask(deal.workspaceId, deal.lead.id, title.trim(), priority, dueAt || null);
-    router.refresh();
-    setSaving(false);
-    onClose();
+    try {
+      await createTask(deal.workspaceId, deal.lead.id, title.trim(), priority, dueAt || null);
+      router.refresh();
+      onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -366,10 +356,15 @@ function AppointmentPanel({ deal, onClose }: { deal: PanelDeal; onClose: () => v
   async function save() {
     if (!form.title.trim() || !form.startAt || !form.endAt) return;
     setSaving(true);
-    await createAppointment(deal.workspaceId, deal.lead.id, form.title, form.type, form.startAt, form.endAt, form.notes || undefined);
-    router.refresh();
-    setSaving(false);
-    onClose();
+    try {
+      await createAppointment(deal.workspaceId, deal.lead.id, form.title, form.type, form.startAt, form.endAt, form.notes || undefined);
+      router.refresh();
+      onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

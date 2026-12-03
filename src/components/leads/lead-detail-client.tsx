@@ -584,7 +584,7 @@ function RightStack({ lead, workspaceId, canManage, open, setOpen }: {
     { key: "tasks", title: `Tareas (${lead.tasks.length})`, body: <TareasTab tasks={lead.tasks} workspaceId={workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "notes", title: "Notas", body: <NotasTab notes={lead.activities} workspaceId={workspaceId} leadId={lead.id} /> },
     { key: "appointments", title: `Citas (${lead.appointments.length})`, body: <CitasTab appointments={lead.appointments} workspaceId={workspaceId} leadId={lead.id} showHeader={false} /> },
-    { key: "documents", title: "Documentos", body: <DocumentosTab showHeader={false} /> },
+    { key: "documents", title: "Documentos", body: <DocumentosTab workspaceId={workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "payments", title: `Pagos (${lead.deals.length})`, body: <PagosTab deals={lead.deals} workspaceId={workspaceId} /> },
     { key: "ddc", title: `Debida Diligencia (${lead.dueDiligences.length})`, body: <DueDiligenceTab lead={lead} workspaceId={workspaceId} canManage={canManage} /> },
   ];

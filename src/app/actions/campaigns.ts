@@ -5,6 +5,7 @@ import { safeAction } from "@/lib/action-error";
 import { assertOwns, assertWorkspace, requireAdminCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { parseWorkspaceDate } from "@/lib/dates";
 
 export type CampaignType = "BROADCAST" | "SEQUENCE" | "TRIGGER";
 export type CampaignStatus = "BORRADOR" | "PROGRAMADA" | "ENVIANDO" | "COMPLETADA" | "PAUSADA" | "CANCELADA";
@@ -39,7 +40,7 @@ async function createCampaign__impl(workspaceId: string, data: {
       channel: data.channel,
       subject: data.subject,
       content: data.content,
-      scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
+      scheduledAt: data.scheduledAt ? await parseWorkspaceDate(data.scheduledAt, ctx.workspace.id) : null,
       status: data.scheduledAt ? "PROGRAMADA" : "BORRADOR",
     },
   });
@@ -59,7 +60,7 @@ async function updateCampaign__impl(id: string, data: {
       channel: data.channel,
       subject: data.subject,
       content: data.content,
-      scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
+      scheduledAt: data.scheduledAt ? await parseWorkspaceDate(data.scheduledAt, ctx.workspace.id) : null,
     },
   });
   revalidatePath("/campanas");

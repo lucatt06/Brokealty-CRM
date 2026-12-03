@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { AppointmentType } from "@prisma/client";
 import type { AgentToolDefinition } from "../types";
+import { parseWorkspaceDate } from "@/lib/dates";
 
 const VALID_TYPES = ["VISITA_PROPIEDAD", "LLAMADA", "VIDEO_LLAMADA", "FIRMA_CONTRATO", "ENTREGA_LLAVES", "SEGUIMIENTO"];
 
@@ -28,7 +29,7 @@ export const bookAppointmentTool: AgentToolDefinition = {
       return `Tipo de cita inválido. Usa uno de: ${VALID_TYPES.join(", ")}.`;
     }
 
-    const startAt = new Date(input.startAt);
+    const startAt = await parseWorkspaceDate(input.startAt, ctx.workspaceId);
     if (isNaN(startAt.getTime())) return "La fecha/hora proporcionada no es válida.";
 
     const cfg = ctx.actionsConfig?.APPOINTMENT_BOOKING as { minNoticeHours?: number } | undefined;

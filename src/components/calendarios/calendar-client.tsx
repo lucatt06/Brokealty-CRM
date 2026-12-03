@@ -82,10 +82,10 @@ const STATUS_META: Record<ApptStatus, { label: string; cls: string; dot: string 
   CONFIRMADA: { label: "Confirmada", cls: "text-green-700 bg-green-50 border-green-200", dot: "bg-green-500" },
   COMPLETADA: { label: "Completada", cls: "text-gray-600 bg-gray-100 border-gray-200",   dot: "bg-gray-400" },
   CANCELADA:  { label: "Cancelada",  cls: "text-red-600 bg-red-50 border-red-200",       dot: "bg-red-500" },
-  NO_SHOW:    { label: "No Show",    cls: "text-orange-600 bg-orange-50 border-orange-200", dot: "bg-orange-500" },
+  NO_SHOW:    { label: "No asistió",    cls: "text-orange-600 bg-orange-50 border-orange-200", dot: "bg-orange-500" },
 };
 
-const VIEW_LABELS: Record<CalView, string> = { day: "Day view", week: "Week view", month: "Month view" };
+const VIEW_LABELS: Record<CalView, string> = { day: "Vista día", week: "Vista semana", month: "Vista mes" };
 const APPT_TYPES: ApptType[] = ["VISITA_PROPIEDAD", "LLAMADA", "VIDEO_LLAMADA", "FIRMA_CONTRATO", "ENTREGA_LLAVES", "SEGUIMIENTO"];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const DAYS_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -390,7 +390,7 @@ function TimeGrid({ appointments, days, today, settings, onSlotClick, onApptClic
             return (
               <div key={di} className="flex-1 relative border-l border-gray-100" style={{ height: HOUR_HEIGHT * 24 }}>
                 {HOURS.map(h => {
-                  const isWorkHour = h >= settings.workStart && h < settings.workEnd;
+                  const isWorkHour = settings.workingDays[(day.getDay() + 6) % 7] && h >= settings.workStart && h < settings.workEnd;
                   return (
                     <div key={h} style={{ top: h * HOUR_HEIGHT, height: HOUR_HEIGHT }}
                       className={cn(
@@ -533,16 +533,28 @@ function ApptModal({ initial, leads, users, workspaceId, settings, onClose }: {
       meetingUrl: form.meetingUrl || null,
       leadId: form.leadId || null, assignedTo: form.assignedTo || null,
     };
-    if (isEdit && appt) await updateAppointmentCalendar(appt.id, payload);
-    else await createAppointmentCalendar({ workspaceId, ...payload });
-    router.refresh(); setSaving(false); onClose();
+    try {
+      if (isEdit && appt) await updateAppointmentCalendar(appt.id, payload);
+      else await createAppointmentCalendar({ workspaceId, ...payload, status: settings.autoConfirm ? "CONFIRMADA" : "AGENDADA" });
+      router.refresh(); onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar la cita.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete() {
-    if (!appt) return;
+    if (!appt || !window.confirm("¿Eliminar esta cita?")) return;
     setDeleting(true);
-    await deleteAppointment(appt.id);
-    router.refresh(); setDeleting(false); onClose();
+    try {
+      await deleteAppointment(appt.id);
+      router.refresh(); onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo eliminar la cita.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const selectedUser = users.find(u => u.id === form.assignedTo);
@@ -734,8 +746,12 @@ function ApptDetail({ appt, users, onEdit, onClose }: {
   const assignedUser = users.find(u => u.id === appt.assignedTo);
 
   async function changeStatus(status: ApptStatus) {
-    await updateApptStatus(appt.id, status);
-    router.refresh(); onClose();
+    try {
+      await updateApptStatus(appt.id, status);
+      router.refresh(); onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
+    }
   }
 
   return (
@@ -860,8 +876,12 @@ function ApptListView({ appointments, users, onApptClick, onNewAppt }: {
   }
 
   async function changeStatus(appt: Appointment, status: ApptStatus) {
-    await updateApptStatus(appt.id, status);
-    router.refresh();
+    try {
+      await updateApptStatus(appt.id, status);
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
+    }
   }
 
   return (
@@ -1084,9 +1104,9 @@ function SettingsTab({ settings, onSave }: { settings: CalSettings; onSave: (p: 
             <label className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider block mb-1">Vista inicial</label>
             <select value={draft.defaultView} onChange={e => setD("defaultView", e.target.value as CalView)}
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/30 bg-white">
-              <option value="day">Day view</option>
-              <option value="week">Week view</option>
-              <option value="month">Month view</option>
+              <option value="day">Vista día</option>
+              <option value="week">Vista semana</option>
+              <option value="month">Vista mes</option>
             </select>
           </div>
         </div>

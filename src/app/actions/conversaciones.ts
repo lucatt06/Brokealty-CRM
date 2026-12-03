@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { markInboundMessagesRead, sendOutboundWhatsApp, sendOutboundWhatsAppMedia } from "@/lib/messaging/send-outbound";
 import { publicFileUrl } from "@/lib/storage/blob";
+import { getWorkspaceWhatsAppCloudConfig } from "@/lib/integrations/whatsapp-cloud-config";
 import { cancelScheduledTask } from "@/lib/jobs/scheduled-tasks";
 import { getWorkspaceResendConfig } from "@/lib/integrations/resend-config";
 import { sendEmail } from "@/lib/resend/client";
@@ -57,11 +58,6 @@ export async function sendMessage(conversationId: string, _channel: Channel, con
       where: { id: conversationId },
       data: { lastMessageAt: new Date(), ...(shouldSleep ? { isAiHandled: false } : {}) },
     });
-    if (conversation.leadId) {
-      await tx.activity.create({
-        data: { workspaceId: conversation.workspaceId, leadId: conversation.leadId, type: "MESSAGE_SENT", description: "Mensaje enviado" },
-      });
-    }
     return created;
   });
 
@@ -101,6 +97,12 @@ export async function sendMessage(conversationId: string, _channel: Channel, con
   }
 
   if (error) await prisma.message.update({ where: { id: message.id }, data: { status: "FAILED" } });
+  else if (conversation.leadId) {
+    const via = conversation.channel === "EMAIL" ? "email" : conversation.channel === "INTERNO" ? "nota interna" : "WhatsApp";
+    await prisma.activity.create({
+      data: { workspaceId: conversation.workspaceId, leadId: conversation.leadId, type: "MESSAGE_SENT", description: `Por ${via}: ${trimmed.length > 200 ? trimmed.slice(0, 200) + "…" : trimmed}` },
+    });
+  }
   revalidatePath("/conversaciones");
   return error ? { ok: false, error: `No se envió: ${error}` } : { ok: true };
 }
@@ -168,9 +170,6 @@ async function sendMediaToConversation(conversationId: string, media: {
       data: { conversationId, direction: "OUTBOUND", channel: conversation.channel, content: media.content, mediaUrl: media.mediaUrl, mediaType: media.mediaType, isRead: true, senderId: ctx.user.id },
     });
     await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });
-    if (conversation.leadId) {
-      await tx.activity.create({ data: { workspaceId: conversation.workspaceId, leadId: conversation.leadId, type: "MESSAGE_SENT", description: media.activity } });
-    }
     return created;
   });
 
@@ -191,6 +190,9 @@ async function sendMediaToConversation(conversationId: string, media: {
     error = "Por este canal todavía no se pueden enviar archivos desde Brokealty.";
   }
   if (error) await prisma.message.update({ where: { id: message.id }, data: { status: "FAILED" } });
+  else if (conversation.leadId) {
+    await prisma.activity.create({ data: { workspaceId: conversation.workspaceId, leadId: conversation.leadId, type: "MESSAGE_SENT", description: media.activity } });
+  }
   revalidatePath("/conversaciones");
   return error ? { ok: false, error: `No se envió: ${error}` } : { ok: true };
 }
@@ -245,4 +247,48 @@ export async function deleteConversations(ids: string[]): Promise<{ ok: true; de
   ]);
   revalidatePath("/conversaciones");
   return { ok: true, deleted: convos.length };
+}
+
+/**
+ * Envía un mensaje a un contacto desde fuera del chat (tarjetas de Negocios, ficha del lead).
+ * Usa su conversación de WhatsApp/email; si no tiene, la crea con el canal que esté conectado.
+ */
+export async function sendMessageToLead(leadId: string, channel: "whatsapp" | "email", text: string): Promise<SendResult & { conversationId?: string }> {
+  const ctx = await requireCtx();
+  if (typeof leadId !== "string" || (channel !== "whatsapp" && channel !== "email")) return { ok: false, error: "Solicitud no válida." };
+  await assertOwns("lead", leadId, ctx.workspace.id);
+  const workspaceId = ctx.workspace.id;
+  const lead = await prisma.lead.findFirst({ where: { id: leadId, workspaceId }, select: { phone: true, whatsapp: true, email: true } });
+  if (!lead) return { ok: false, error: "Contacto no encontrado." };
+
+  let conversationId: string | null = null;
+  if (channel === "whatsapp") {
+    const existing = await prisma.conversation.findFirst({
+      where: { workspaceId, leadId, channel: { in: ["WHATSAPP_PERSONAL", "WHATSAPP"] } },
+      orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } }, select: { id: true },
+    });
+    if (existing) conversationId = existing.id;
+    else {
+      const digits = (lead.whatsapp || lead.phone || "").replace(/\D/g, "");
+      if (digits.length < 8) return { ok: false, error: "Este contacto no tiene un número de WhatsApp válido." };
+      const evo = await prisma.integration.findFirst({ where: { workspaceId, type: "WHATSAPP_EVOLUTION", isActive: true }, select: { id: true } });
+      const cloud = evo ? null : await getWorkspaceWhatsAppCloudConfig(workspaceId);
+      if (!evo && !cloud) return { ok: false, error: "No se envió: WhatsApp no está conectado. Conéctalo en Integraciones." };
+      const created = await prisma.conversation.create({
+        data: evo
+          ? { workspaceId, leadId, channel: "WHATSAPP_PERSONAL", externalId: `${digits}@s.whatsapp.net`, status: "OPEN", isAiHandled: false }
+          : { workspaceId, leadId, channel: "WHATSAPP", externalId: digits, status: "OPEN", isAiHandled: false },
+        select: { id: true },
+      });
+      conversationId = created.id;
+    }
+  } else {
+    if (!lead.email) return { ok: false, error: "Este contacto no tiene email." };
+    const existing = await prisma.conversation.findFirst({ where: { workspaceId, leadId, channel: "EMAIL" }, select: { id: true } });
+    conversationId = existing?.id ?? (await prisma.conversation.create({
+      data: { workspaceId, leadId, channel: "EMAIL", externalId: lead.email, status: "OPEN", isAiHandled: false }, select: { id: true },
+    })).id;
+  }
+  const r = await sendMessage(conversationId, channel === "whatsapp" ? "WHATSAPP_PERSONAL" : "EMAIL", text);
+  return { ...r, conversationId };
 }

@@ -148,8 +148,8 @@ export function AppointmentBookingModal({ initial, workflows, otherAgents, onClo
         <>
           {hasExisting ? <Button variant="outline" size="sm" onClick={onRemove} className="text-red-500 gap-1.5"><Trash2 className="h-3.5 w-3.5" /> Remove</Button> : <div />}
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-            <Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button>
+            <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+            <Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button>
           </div>
         </>
       }>
@@ -318,7 +318,7 @@ export function TriggerWorkflowModal({ initial, workflows, onClose, onSave }: {
     <ModalShell icon={PlayCircle} title="Trigger a workflow" subtitle={<>The Employee will trigger the workflows when the condition is satisfied <span className="text-primary">(Learn More)</span></>} onClose={onClose}
       footer={<>
         <button onClick={addTrigger} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Workflow Trigger</button>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving || !triggers.length} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving || !triggers.length} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <div className="flex min-h-[380px]">
         <div className="w-[170px] shrink-0 border-r border-gray-100 py-2">
@@ -431,7 +431,7 @@ export function ContactInfoModal({ initial, onClose, onSave }: {
     <ModalShell icon={UserSquare2} title="Add Contact Info" subtitle={<>Use this action to update fields for a contact. This action update empty fields only. <span className="text-primary">(Learn More)</span></>} onClose={onClose}
       footer={<>
         <button onClick={addField} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> Add new field</button>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <div className="flex min-h-[420px]">
         <div className="w-[170px] shrink-0 border-r border-gray-100 py-2">
@@ -551,7 +551,7 @@ export function StopBotModal({ initial, tags, onClose, onSave }: {
     <ModalShell icon={Ban} title="Stop Bot" subtitle={<>Stops responding to the Contact when the Scenarios occur. <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={700}
       footer={<>
         <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Scenario</button>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
@@ -692,7 +692,7 @@ export function HumanHandoverModal({ initial, users, tags, onClose, onSave }: {
     <ModalShell icon={UserPlus} title="Human Handover" subtitle={<>Assign conversation to a human when any enabled scenario occurs. <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={700}
       footer={<>
         <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Scenario</button>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
@@ -834,7 +834,7 @@ export function BotTransferModal({ initial, otherAgents, currentAgentSummary, on
     <ModalShell icon={ArrowRightLeft} title="Bot Transfer" subtitle={<>Transfer the Conversation to another Agent <span className="text-primary">(Learn More)</span></>} onClose={onClose} width={680}
       footer={<>
         <button onClick={addScenario} className="flex items-center gap-1.5 text-[12px] text-primary font-medium"><Plus className="h-3.5 w-3.5" /> New Bot Transfer</button>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
       </>}>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700 mb-3">
@@ -936,7 +936,7 @@ function FollowupSettingsModal({ initial, onBack, onClose, onSave }: {
 
   return (
     <ModalShell icon={RotateCcw} title="Follow-up Settings" subtitle="" onClose={onClose} width={460}
-      footer={<><Button variant="outline" size="sm" onClick={onBack}>Back</Button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" onClick={() => onSave({ activeHoursEnabled, timezone, schedule, dynamicChannelSwitching })}>Save</Button></div></>}>
+      footer={<><Button variant="outline" size="sm" onClick={onBack}>Back</Button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" onClick={() => onSave({ activeHoursEnabled, timezone, schedule, dynamicChannelSwitching })}>Save</Button></div></>}>
       <div className="px-5 py-4 space-y-4">
         <div>
           <p className="text-[12.5px] font-semibold text-gray-700 mb-2">Follow-up Hours</p>
@@ -1047,7 +1047,7 @@ export function AutoFollowupModal({ initial, onClose, onSave }: {
               <ArrowRightLeft className="h-3.5 w-3.5 rotate-90" /> Follow-up Settings
             </button>
           </div>
-          <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button></div>
+          <div className="flex gap-2"><Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button><Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button></div>
         </>
       }>
       <ScenarioSidebarShell scenarios={scenarios} activeId={activeId} onSelectScenario={setActiveId}>

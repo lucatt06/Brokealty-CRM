@@ -51,3 +51,17 @@ export async function deleteOperationDocument(id: string) {
 
 // ── Envoltorios: los errores para el usuario llegan con su mensaje real (ver src/lib/action-error.ts) ──
 export async function createOperationDocument(...args: Parameters<typeof createOperationDocument__impl>) { return safeAction(() => createOperationDocument__impl(...args)); }
+
+export type LeadDocumentItem = { id: string; name: string; type: string; url: string; mimeType: string | null; createdAt: string; uploadedBy: string };
+
+/** Documentos de un contacto (cédula, contrato, comprobantes…): los suyos y los de sus órdenes de venta. */
+export async function listLeadDocuments(leadId: string): Promise<LeadDocumentItem[]> {
+  const ctx = await requireCtx();
+  await assertOwns("lead", leadId, ctx.workspace.id);
+  const rows = await prisma.operationDocument.findMany({
+    where: { workspaceId: ctx.workspace.id, OR: [{ leadId }, { salesOrder: { leadId } }] },
+    orderBy: { createdAt: "desc" }, take: 100,
+    select: { id: true, name: true, type: true, url: true, mimeType: true, createdAt: true, uploadedBy: { select: { name: true } } },
+  });
+  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type, url: r.url, mimeType: r.mimeType, createdAt: r.createdAt.toISOString(), uploadedBy: r.uploadedBy?.name ?? "" }));
+}

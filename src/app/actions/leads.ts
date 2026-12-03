@@ -5,6 +5,7 @@ import { assertMember, assertOwns, assertWorkspace, requireCtx } from "@/lib/aut
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { fireAutomationTrigger } from "@/lib/jobs/run-automations";
+import { parseWorkspaceDate } from "@/lib/dates";
 
 // ── Notas ────────────────────────────────────────────────
 export async function addNote(workspaceId: string, leadId: string, content: string) {
@@ -29,7 +30,7 @@ export async function createTask(
   assertWorkspace(ctx, workspaceId);
   await assertOwns("lead", leadId, ctx.workspace.id);
   await prisma.task.create({
-    data: { workspaceId, leadId, title, priority, dueAt: dueAt ? new Date(dueAt) : null },
+    data: { workspaceId, leadId, title, priority, dueAt: dueAt ? await parseWorkspaceDate(dueAt, workspaceId) : null },
   });
   revalidatePath("/conversaciones");
 }
@@ -68,8 +69,8 @@ export async function createAppointment(
     data: {
       workspaceId, leadId, title,
       type: type as "VISITA_PROPIEDAD" | "LLAMADA" | "VIDEO_LLAMADA" | "FIRMA_CONTRATO" | "ENTREGA_LLAVES" | "SEGUIMIENTO",
-      startAt: new Date(startAt),
-      endAt: new Date(endAt),
+      startAt: await parseWorkspaceDate(startAt, workspaceId),
+      endAt: await parseWorkspaceDate(endAt, workspaceId),
       notes: notes || null,
     },
   });

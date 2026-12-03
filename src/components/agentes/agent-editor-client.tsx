@@ -247,8 +247,8 @@ function BotSettingsTab({ agent, workspaceName, onSaved }: { agent: Agent; works
       </div>
 
       <div className="flex items-center justify-end gap-2 pb-2">
-        <Button variant="outline" size="sm" onClick={() => router.push("/agentes")}>Cancel</Button>
-        <Button size="sm" disabled={!name.trim() || saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button>
+        <Button variant="outline" size="sm" onClick={() => router.push("/agentes")}>Cancelar</Button>
+        <Button size="sm" disabled={!name.trim() || saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button>
       </div>
     </div>
   );
@@ -591,8 +591,8 @@ function BotGoalsTab({ agent, users, tags, workflows, otherAgents, tools, knowle
         </div>
 
         <div className="flex items-center justify-end gap-2 mt-6">
-          <Button variant="outline" size="sm" onClick={() => router.push("/agentes")}>Cancel</Button>
-          <Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Save"}</Button>
+          <Button variant="outline" size="sm" onClick={() => router.push("/agentes")}>Cancelar</Button>
+          <Button size="sm" disabled={saving} onClick={handleSave}>{saving ? "Guardando…" : "Guardar"}</Button>
         </div>
       </div>
 

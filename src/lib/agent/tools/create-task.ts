@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Priority } from "@prisma/client";
 import type { AgentToolDefinition } from "../types";
+import { parseWorkspaceDate } from "@/lib/dates";
 
 const PRIORITIES = ["BAJA", "MEDIA", "ALTA", "URGENTE"];
 
@@ -26,7 +27,7 @@ export const createTaskTool: AgentToolDefinition = {
 
     let dueAt: Date | null = null;
     if (input.dueAt) {
-      dueAt = new Date(input.dueAt);
+      dueAt = await parseWorkspaceDate(input.dueAt, ctx.workspaceId);
       if (isNaN(dueAt.getTime())) return "La fecha límite proporcionada no es válida.";
     }
 

@@ -984,12 +984,12 @@ export function KanbanBoard({
 
           {/* View toggle */}
           <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
-            <button onClick={() => setView("kanban")}
+            <button onClick={() => setView("kanban")} title="Vista tablero" aria-label="Vista tablero"
               className={cn("h-8 w-8 flex items-center justify-center transition-colors",
                 view === "kanban" ? "bg-gray-100 text-gray-700" : "text-gray-400 hover:bg-gray-50")}>
               <LayoutGrid className="h-3.5 w-3.5" />
             </button>
-            <button onClick={() => setView("list")}
+            <button onClick={() => setView("list")} title="Vista lista" aria-label="Vista lista"
               className={cn("h-8 w-8 flex items-center justify-center transition-colors",
                 view === "list" ? "bg-gray-100 text-gray-700" : "text-gray-400 hover:bg-gray-50")}>
               <LayoutList className="h-3.5 w-3.5" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { LeadDocuments } from "@/components/shared/lead-documents";
+
 import { EditableName } from "@/components/leads/editable-name";
 import { BroPanel } from "@/components/bro/bro-panel";
 import { ComposerTools } from "@/components/conversaciones/composer-tools";
@@ -19,7 +21,7 @@ import {
   ChevronDown, ChevronUp, ArrowUpDown, SlidersHorizontal,
   ExternalLink, CheckSquare, Square, Calendar,
   X, Car, Plus,
-  Minimize2, FileText, Clock, Folder,
+  Minimize2, FileText, Clock,
   Mic, AlertTriangle,
   MapPin, BarChart3,
 } from "lucide-react";
@@ -2165,24 +2167,8 @@ export function PagosTab({ deals, workspaceId }: { deals: Deal[]; workspaceId: s
 }
 
 // ── DocumentosTab ───────────────────────────────────────
-export function DocumentosTab({ showHeader = true }: { showHeader?: boolean } = {}) {
-  return (
-    <div className="flex flex-col h-full">
-      <div className={cn("p-3 border-b border-border flex items-center", showHeader ? "justify-between" : "justify-end")}>
-        {showHeader && <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Documentos</span>}
-        <button disabled className="text-[11px] text-muted-foreground/40 cursor-not-allowed">+ Subir</button>
-      </div>
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="h-12 w-12 rounded-xl border-2 border-dashed border-border flex items-center justify-center">
-          <Folder className="h-5 w-5 text-muted-foreground/30" />
-        </div>
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">Sin documentos</p>
-          <p className="text-[10px] text-muted-foreground/50 mt-0.5">Contratos, fichas técnicas y archivos del cliente aparecerán aquí</p>
-        </div>
-      </div>
-    </div>
-  );
+export function DocumentosTab({ workspaceId, leadId }: { workspaceId: string; leadId: string; showHeader?: boolean }) {
+  return <div className="p-3"><LeadDocuments workspaceId={workspaceId} leadId={leadId} compact /></div>;
 }
 
 // ── RightPanel ─────────────────────────────────────────
@@ -2206,7 +2192,7 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
     { key: "tasks", title: `Tareas (${lead.tasks.length})`, body: <TareasTab tasks={lead.tasks} workspaceId={lead.workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "notes", title: "Notas", body: <NotasTab notes={lead.activities} workspaceId={lead.workspaceId} leadId={lead.id} /> },
     { key: "appointments", title: `Citas (${lead.appointments.length})`, body: <CitasTab appointments={lead.appointments} workspaceId={lead.workspaceId} leadId={lead.id} showHeader={false} /> },
-    { key: "documents", title: "Documentos", body: <DocumentosTab showHeader={false} /> },
+    { key: "documents", title: "Documentos", body: <DocumentosTab workspaceId={lead.workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "payments", title: `Pagos (${lead.deals.length})`, body: <PagosTab deals={lead.deals} workspaceId={lead.workspaceId} /> },
   ];
 

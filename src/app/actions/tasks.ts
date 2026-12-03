@@ -3,6 +3,7 @@
 import { assertMember, assertOwns, assertWorkspace, requireCtx } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { parseWorkspaceDate } from "@/lib/dates";
 
 type TaskStatus = "PENDIENTE" | "EN_PROGRESO" | "COMPLETADA" | "CANCELADA";
 type Priority = "BAJA" | "MEDIA" | "ALTA" | "URGENTE";
@@ -26,7 +27,7 @@ export async function createTask(data: {
       workspaceId: data.workspaceId,
       title: data.title,
       description: data.description || null,
-      dueAt: data.dueAt ? new Date(data.dueAt) : null,
+      dueAt: data.dueAt ? await parseWorkspaceDate(data.dueAt, ctx.workspace.id) : null,
       assignedTo: data.assignedTo || null,
       leadId: data.leadId || null,
       priority: data.priority ?? "MEDIA",
@@ -55,7 +56,7 @@ export async function updateTask(id: string, data: {
     data: {
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
-      ...(data.dueAt !== undefined && { dueAt: data.dueAt ? new Date(data.dueAt) : null }),
+      ...(data.dueAt !== undefined && { dueAt: data.dueAt ? await parseWorkspaceDate(data.dueAt, ctx.workspace.id) : null }),
       ...(data.assignedTo !== undefined && { assignedTo: data.assignedTo }),
       ...(data.leadId !== undefined && { leadId: data.leadId }),
       ...(data.priority !== undefined && { priority: data.priority }),

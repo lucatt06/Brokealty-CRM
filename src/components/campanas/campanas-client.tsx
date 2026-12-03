@@ -149,7 +149,7 @@ function CampaignModal({ workspaceId, editing, onClose, onSaved }: {
   const [channel, setChannel] = useState<CampaignChannel>((editing?.channel as CampaignChannel) ?? "WHATSAPP_PERSONAL");
   const [subject, setSubject] = useState(editing?.subject ?? "");
   const [content, setContent] = useState(editing?.content ?? "");
-  const [scheduledAt, setScheduledAt] = useState(editing?.scheduledAt ? editing.scheduledAt.slice(0, 16) : "");
+  const [scheduledAt, setScheduledAt] = useState(() => { if (!editing?.scheduledAt) return ""; const d = new Date(editing.scheduledAt); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
