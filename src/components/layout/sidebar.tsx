@@ -19,13 +19,7 @@ import {
   Command,
   ShieldCheck,
   DollarSign,
-  FileCheck,
-  FileText,
   Globe,
-  UserCheck,
-  FileSignature,
-  FolderOpen,
-  Handshake,
   Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -54,23 +48,6 @@ function buildNavGroups(badges: { unreadConversaciones: number; pendingTasks: nu
       items: [
         { label: "Catálogo",     href: "/inventario",  icon: Building2 },
         { label: "Página Web",   href: "/pagina-web",  icon: Globe },
-      ],
-    },
-    {
-      label: "Operaciones",
-      items: [
-        { label: "Debida Diligencia",              href: "/debida-diligencia", icon: UserCheck },
-        { label: "Cotización",                     href: "/cotizaciones",      icon: FileText },
-        { label: "Contratos",                       href: "/contratos",         icon: FileSignature },
-        { label: "Orden de Venta",                  href: "/ordenes-venta",     icon: FileCheck },
-        { label: "Documentos Digitales",            href: "/documentos",        icon: FolderOpen },
-        { label: "Control de Trámites",             href: "/tramites",          icon: Handshake },
-      ],
-    },
-    {
-      label: "Finanzas",
-      items: [
-        { label: "Comisiones", href: "/comisiones", icon: DollarSign },
       ],
     },
   ];
@@ -154,6 +131,8 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
         ))}
 
         <NavSection label="Admin" items={adminItems} pathname={pathname} />
+
+        <NavSection label="Finanzas" items={[{ label: "Comisiones", href: "/comisiones", icon: DollarSign }]} pathname={pathname} />
 
         {isSuperAdmin && (
           <NavSection label="Super Admin" items={[{ label: "Super Admin", href: "/super-admin", icon: ShieldCheck }]} pathname={pathname} />
