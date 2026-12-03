@@ -678,6 +678,7 @@ model Task {
   dueAt           DateTime?
   dueReminderSent Boolean    @default(false)
   completedAt     DateTime?
+  recurrence      Json?      // TaskRecurrence (src/lib/tasks/recurrence.ts): al completarse crea la siguiente
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

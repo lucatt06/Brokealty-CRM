@@ -7,7 +7,7 @@ import {
   CheckCircle2, User, Calendar, Flag, MoreHorizontal,
   ListTodo, Link2, Bold, Underline, Italic,
   Strikethrough, List, ListOrdered, Undo2, Redo2, RotateCcw,
-  LayoutList, SlidersHorizontal, ArrowUpDown, Settings2,
+  LayoutList, SlidersHorizontal, ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -16,8 +16,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  createTask, updateTask, toggleTaskStatus, deleteTask,
+  createTask, updateTask, toggleTaskStatus, deleteTask, bulkTasks,
 } from "@/app/actions/tasks";
+import { parseRecurrence } from "@/lib/tasks/recurrence";
 
 // ── Types ─────────────────────────────────────────────────
 type TaskStatus = "PENDIENTE" | "EN_PROGRESO" | "COMPLETADA" | "CANCELADA";
@@ -38,6 +39,7 @@ type Task = {
   updatedAt: string;
   lead: { id: string; firstName: string; lastName: string | null; phone: string } | null;
   assignee: { id: string; name: string } | null;
+  recurrence?: unknown;
 };
 
 type Lead = { id: string; firstName: string; lastName: string | null; phone: string };
@@ -149,6 +151,7 @@ function TaskPanel({ task, leads, users, workspaceId, onClose }: {
   const [showLeadDrop, setShowLeadDrop] = useState(false);
   const [charCount, setCharCount] = useState(task?.description?.replace(/<[^>]*>/g, "").length ?? 0);
   const isEdit = !!task;
+  const initialRule = parseRecurrence(task?.recurrence);
 
   const [form, setForm] = useState({
     title: task?.title ?? "",
@@ -157,13 +160,13 @@ function TaskPanel({ task, leads, users, workspaceId, onClose }: {
     leadId: task?.leadId ?? "",
     priority: (task?.priority ?? "MEDIA") as Priority,
     status: (task?.status ?? "PENDIENTE") as TaskStatus,
-    recurring: false,
-    recurFreq: "SEMANAL" as "DIARIO" | "SEMANAL" | "MENSUAL" | "ANUAL",
-    recurInterval: 1,
-    recurDays: [1, 2, 3, 4, 5] as number[], // 0=Dom,1=Lun...6=Sáb
-    recurEnds: "NUNCA" as "NUNCA" | "FECHA" | "OCURRENCIAS",
-    recurEndDate: "",
-    recurOccurrences: 10,
+    recurring: !!initialRule,
+    recurFreq: (initialRule?.freq ?? "SEMANAL") as "DIARIO" | "SEMANAL" | "MENSUAL" | "ANUAL",
+    recurInterval: initialRule?.interval ?? 1,
+    recurDays: (initialRule?.days.length ? initialRule.days : [1, 2, 3, 4, 5]) as number[], // 0=Dom,1=Lun...6=Sáb
+    recurEnds: (initialRule?.ends ?? "NUNCA") as "NUNCA" | "FECHA" | "OCURRENCIAS",
+    recurEndDate: initialRule?.endDate ?? "",
+    recurOccurrences: initialRule?.remaining != null ? initialRule.remaining + 1 : 10,
   });
 
   // Set initial description content once — never update via dangerouslySetInnerHTML
@@ -192,15 +195,28 @@ function TaskPanel({ task, leads, users, workspaceId, onClose }: {
       leadId: form.leadId || null,
       priority: form.priority,
       status: form.status,
+      // OCURRENCIAS cuenta la tarea actual: quedan (n - 1) por crear
+      recurrence: form.recurring ? {
+        freq: form.recurFreq, interval: form.recurInterval, days: form.recurDays, ends: form.recurEnds,
+        endDate: form.recurEndDate || null, remaining: form.recurOccurrences - 1,
+      } : null,
     };
-    if (isEdit && task) {
-      await updateTask(task.id, payload);
-    } else {
-      await createTask({ workspaceId, ...payload });
+    if (form.recurring && form.recurEnds === "FECHA" && !form.recurEndDate) {
+      alert("Elige la fecha en que termina la repetición."); setSaving(false); return;
     }
-    router.refresh();
-    setSaving(false);
-    onClose();
+    try {
+      if (isEdit && task) {
+        await updateTask(task.id, payload);
+      } else {
+        await createTask({ workspaceId, ...payload });
+      }
+      router.refresh();
+      onClose();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo guardar la tarea.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -585,6 +601,7 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
   const [search, setSearch] = useState("");
   const [filterAssignee, setFilterAssignee] = useState("");
   const [filterStatus, setFilterStatus] = useState<TaskStatus | "">("");
+  const [filterPriority, setFilterPriority] = useState<Priority | "">("");
   const [filterDue, setFilterDue] = useState<"" | "today" | "week" | "month" | "overdue" | "none">("");
   const [sortField, setSortField] = useState<"dueAt" | "title" | "priority" | "status" | "createdAt">("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -607,6 +624,7 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
   // Additional filters
   if (filterAssignee) filtered = filtered.filter(t => t.assignedTo === filterAssignee);
   if (filterStatus)   filtered = filtered.filter(t => t.status === filterStatus);
+  if (filterPriority) filtered = filtered.filter(t => t.priority === filterPriority);
   if (filterDue === "today")   filtered = filtered.filter(t => t.dueAt && new Date(t.dueAt) >= todayStart && new Date(t.dueAt) < todayEnd);
   if (filterDue === "overdue") filtered = filtered.filter(t => t.dueAt && new Date(t.dueAt) < now && t.status !== "COMPLETADA");
   if (filterDue === "none")    filtered = filtered.filter(t => !t.dueAt);
@@ -656,14 +674,50 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
   }
 
   async function handleToggleStatus(t: Task) {
-    await toggleTaskStatus(t.id, t.status);
-    router.refresh();
+    try {
+      await toggleTaskStatus(t.id, t.status);
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo actualizar la tarea.");
+    }
   }
 
   async function handleDelete(t: Task) {
-    await deleteTask(t.id);
-    setDeleting(null);
-    router.refresh();
+    try {
+      await deleteTask(t.id);
+      setDeleting(null);
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo eliminar la tarea.");
+    }
+  }
+
+  async function handleBulk(action: "COMPLETAR" | "ELIMINAR") {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    if (action === "ELIMINAR" && !window.confirm(`¿Eliminar ${ids.length} ${ids.length === 1 ? "tarea" : "tareas"}?`)) return;
+    try {
+      await bulkTasks(ids, action);
+      setSelectedIds(new Set());
+      router.refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "No se pudo completar la acción.");
+    }
+  }
+
+  function exportCsv() {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const rows = [["Título", "Estado", "Prioridad", "Vence", "Asignado a", "Contacto", "Teléfono"]].concat(
+      filtered.map((t) => [
+        t.title, STATUS_CFG[t.status].label, PRIORITY_CFG[t.priority].label,
+        t.dueAt ? new Date(t.dueAt).toLocaleString("es-DO") : "", t.assignee?.name ?? "",
+        t.lead ? `${t.lead.firstName} ${t.lead.lastName ?? ""}`.trim() : "", t.lead?.phone ?? "",
+      ]),
+    );
+    const blob = new Blob(["\ufeff" + rows.map((r) => r.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `tareas-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   function toggleSort(field: typeof sortField) {
@@ -687,9 +741,16 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
           <Button size="sm" onClick={() => setPanel("new")} className="h-8 gap-1.5 text-[12px]">
             <Plus className="h-3.5 w-3.5" /> Agregar tarea
           </Button>
-          <button className="h-8 w-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button aria-label="Más opciones" className="h-8 w-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={exportCsv} className="text-xs">Exportar a CSV</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -710,9 +771,6 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
               tab === k ? "bg-primary/10 text-primary" : "bg-gray-100 text-gray-500")}>{c}</span>}
           </button>
         ))}
-        <button className="flex items-center gap-1 px-4 py-3 text-[13px] text-gray-400 hover:text-gray-600 transition-colors ml-1">
-          <Plus className="h-3.5 w-3.5" /> Lista
-        </button>
       </div>
 
       {/* Filter bar */}
@@ -783,10 +841,24 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Advanced */}
-        <button className="flex items-center gap-1.5 text-[12px] border border-gray-200 text-gray-600 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">
-          <SlidersHorizontal className="h-3.5 w-3.5" /> Filtros avanzados
-        </button>
+        {/* Prioridad */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className={cn("flex items-center gap-1.5 text-[12px] border rounded-lg px-3 py-1.5 transition-colors hover:bg-gray-50",
+              filterPriority ? "border-primary text-primary bg-primary/5" : "border-gray-200 text-gray-600")}>
+              <SlidersHorizontal className="h-3.5 w-3.5" /> {filterPriority ? PRIORITY_CFG[filterPriority].label : "Prioridad"} <ChevronDown className="h-3 w-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-40">
+            <DropdownMenuItem onClick={() => setFilterPriority("")} className="text-xs">Todas</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {(Object.keys(PRIORITY_CFG) as Priority[]).map(pr => (
+              <DropdownMenuItem key={pr} onClick={() => setFilterPriority(pr)} className="text-xs gap-2">
+                <Flag className={cn("h-3 w-3", PRIORITY_CFG[pr].color)} /> {PRIORITY_CFG[pr].label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Sort */}
         <DropdownMenu>
@@ -809,8 +881,8 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
         </DropdownMenu>
 
         {/* Reset */}
-        {(filterAssignee || filterStatus || filterDue || search) && (
-          <button onClick={() => { setFilterAssignee(""); setFilterStatus(""); setFilterDue(""); setSearch(""); }}
+        {(filterAssignee || filterStatus || filterDue || filterPriority || search) && (
+          <button onClick={() => { setFilterAssignee(""); setFilterStatus(""); setFilterDue(""); setFilterPriority(""); setSearch(""); }}
             className="text-[11px] text-gray-400 hover:text-red-500 flex items-center gap-1 transition-colors">
             <X className="h-3 w-3" /> Limpiar
           </button>
@@ -824,11 +896,20 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
             className="pl-8 pr-3 py-1.5 text-[12px] border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-primary bg-white w-[200px]" />
         </div>
 
-        {/* Manage fields */}
-        <button className="flex items-center gap-1.5 text-[12px] text-gray-500 hover:text-gray-700 transition-colors">
-          <Settings2 className="h-3.5 w-3.5" /> Gestionar columnas
-        </button>
       </div>
+
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-3 px-6 py-2 bg-primary/5 border-b border-primary/20 text-[12px]">
+          <span className="font-semibold text-primary">{selectedIds.size} seleccionada{selectedIds.size === 1 ? "" : "s"}</span>
+          <button onClick={() => void handleBulk("COMPLETAR")} className="inline-flex items-center gap-1 rounded-md border border-green-300 bg-white px-2.5 py-1 text-green-700 hover:bg-green-50">
+            <Check className="h-3.5 w-3.5" /> Marcar completadas
+          </button>
+          <button onClick={() => void handleBulk("ELIMINAR")} className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2.5 py-1 text-red-600 hover:bg-red-50">
+            <Trash2 className="h-3.5 w-3.5" /> Eliminar
+          </button>
+          <button onClick={() => setSelectedIds(new Set())} className="ml-auto text-gray-500 hover:text-gray-700">Quitar selección</button>
+        </div>
+      )}
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
@@ -886,6 +967,7 @@ export function TasksClient({ tasks, leads, users, workspaceId }: {
                     <td className="py-3 pr-4">
                       <button onClick={() => setPanel(t)} className="text-left font-semibold text-gray-900 hover:text-primary transition-colors">
                         <span className={cn(t.status === "COMPLETADA" && "line-through text-gray-400")}>{t.title}</span>
+                        {!!t.recurrence && <RotateCcw className="ml-1.5 inline h-3 w-3 text-primary" aria-label="Tarea recurrente" />}
                       </button>
                     </td>
                     {/* Description */}
