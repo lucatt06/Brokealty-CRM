@@ -75,7 +75,7 @@ export async function deliverOnConversation(params: {
     where: { id: conversationId, workspaceId },
     select: {
       leadId: true, externalId: true, channel: true, isAiHandled: true,
-      lead: { select: { email: true } },
+      lead: { select: { email: true, phone: true, whatsapp: true } },
       workspace: { select: { name: true } },
     },
   });
@@ -105,9 +105,17 @@ export async function deliverOnConversation(params: {
   });
 
   let error: string | null = null;
+  if ((conversation.channel === "WHATSAPP_PERSONAL" || conversation.channel === "WHATSAPP") && !conversation.externalId) {
+    // Conversación creada sin número (importada o a mano): se usa el WhatsApp/teléfono del contacto y se guarda.
+    const digits = (conversation.lead?.whatsapp || conversation.lead?.phone || "").replace(/\D/g, "");
+    if (digits.length >= 8) {
+      conversation.externalId = conversation.channel === "WHATSAPP_PERSONAL" ? `${digits}@s.whatsapp.net` : digits;
+      await prisma.conversation.update({ where: { id: conversationId }, data: { externalId: conversation.externalId } });
+    }
+  }
   if (conversation.channel === "WHATSAPP_PERSONAL" || conversation.channel === "WHATSAPP") {
     if (!conversation.externalId) {
-      error = "Esta conversación no tiene un número de WhatsApp vinculado.";
+      error = "Este contacto no tiene un número de WhatsApp válido.";
     } else {
       const sent = await sendOutboundWhatsApp({
         workspaceId,
