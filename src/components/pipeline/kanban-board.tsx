@@ -127,53 +127,16 @@ function DealCard({
         overlay && "shadow-2xl rotate-1 cursor-grabbing",
       )}
     >
-      {/* Top: title + avatar */}
-      <div className="px-3.5 pt-3.5 pb-2.5 flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-gray-900 leading-snug">
-            {deal.property
-              ? deal.property.title
-              : `${deal.lead.firstName} ${deal.lead.lastName ?? ""}`}
-          </p>
-          <p className="text-[11px] text-gray-400 mt-0.5 truncate">
-            {deal.property
-              ? deal.assignedTo?.name ?? "Sin asignar"
-              : deal.stage?.name ?? "Sin etapa"}
-          </p>
-        </div>
-        <div className="h-8 w-8 rounded-full bg-gray-100 text-gray-600 text-[11px] font-bold flex items-center justify-center shrink-0">
-          {initials(deal.lead)}
-        </div>
-      </div>
-
-      {/* Middle: Lead + Precio + días */}
-      <div className="px-3.5 pb-2.5 space-y-1">
-        <div className="flex items-center justify-between text-[12px]">
-          <span className="text-gray-400">Lead</span>
-          <span className="font-medium text-gray-700 truncate max-w-[140px]">
-            {deal.lead.firstName} {deal.lead.lastName ?? ""}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-[12px]">
-          <span className="text-gray-400">Precio</span>
-          <span className="font-semibold text-gray-800">{fmt(deal.value, deal.currency)}</span>
-        </div>
-        {deal.expectedCloseAt && (
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-gray-400">Cierre</span>
-            <span className="text-gray-500">{fmtExpectedClose(deal.expectedCloseAt)}</span>
-          </div>
-        )}
-        {days > 0 && (
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-gray-400">Días</span>
-            <span className={cn("font-medium", rot.badge || "text-gray-400")}>{days}d en etapa</span>
-          </div>
-        )}
+      {/* Solo el nombre del lead; el detalle (propiedad, precio, días) está en el tooltip y al abrir la tarjeta */}
+      <div className="px-3 pt-2.5 pb-1.5"
+        title={[deal.property?.title, deal.value ? fmt(deal.value, deal.currency) : "", days > 0 ? `${days}d en etapa` : ""].filter(Boolean).join(" · ") || undefined}>
+        <p className="text-[13px] font-semibold text-gray-900 leading-snug truncate">
+          {deal.lead.firstName} {deal.lead.lastName ?? ""}
+        </p>
       </div>
 
       {/* Bottom: action icons + assignee */}
-      <div className="px-3 pb-2.5 pt-1 border-t border-gray-100 flex items-center justify-between gap-1.5">
+      <div className="px-3 pb-2 pt-1 border-t border-gray-100 flex items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5">
           {ACTION_BUTTONS.map(({ action, Icon, title }) => (
             <button key={action} title={title}
