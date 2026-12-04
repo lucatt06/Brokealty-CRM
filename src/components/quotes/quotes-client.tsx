@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, FileText, X, Car, FileDown } from "lucide-react";
+import { Plus, FileText, X, DollarSign, FileDown } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { createQuote, sendQuote, acceptQuote, rejectQuote, convertQuoteToSalesOrder } from "@/app/actions/quotes";
@@ -191,7 +191,7 @@ function NewQuoteModal({ workspaceId, leads, properties, onClose, onCreated }: {
             <label className="text-[11px] text-muted-foreground">Propiedad</label>
             {selectedProperty ? (
               <div className="flex items-center gap-2 border border-border rounded-md px-2.5 py-1.5 mt-1">
-                <Car className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <DollarSign className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <span className="text-sm flex-1">{selectedProperty.title}</span>
                 <button onClick={() => { setPropertyId(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
               </div>

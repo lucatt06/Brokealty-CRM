@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileCheck, AlertTriangle, Car } from "lucide-react";
+import { FileCheck, AlertTriangle, DollarSign } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type Order = {
@@ -107,7 +107,7 @@ export function SalesOrdersListClient({ orders, pendingProcedures }: { orders: O
           )
         ) : pendingProcedures.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 gap-3 text-gray-400">
-            <Car className="h-12 w-12 opacity-20" />
+            <DollarSign className="h-12 w-12 opacity-20" />
             <p className="text-sm">No hay trámites pendientes.</p>
           </div>
         ) : (

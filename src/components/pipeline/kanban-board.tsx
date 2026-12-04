@@ -8,7 +8,7 @@ import {
 } from "@dnd-kit/core";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, X, Car, Phone, MessageCircle, Tag, FileText,
+  Plus, X, DollarSign, Phone, MessageCircle, Tag, FileText,
   CheckSquare, Calendar, ChevronLeft, ChevronDown, ThumbsUp, ThumbsDown,
   Search, SlidersHorizontal, Filter,
   CheckCircle, XCircle, TrendingUp, LayoutList, LayoutGrid,
@@ -460,7 +460,7 @@ function CreateDealDialog({
                 <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1.5">Propiedad <span className="font-normal normal-case">(opcional)</span></label>
                 {selectedProperty ? (
                   <div className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2">
-                    <Car className="h-4 w-4 text-gray-300 shrink-0" />
+                    <DollarSign className="h-4 w-4 text-gray-300 shrink-0" />
                     <span className="text-sm flex-1">{selectedProperty.title}</span>
                     <button onClick={() => { set("propertyId", ""); setPropertySearch(""); }} className="text-gray-400 hover:text-gray-600"><X className="h-3.5 w-3.5" /></button>
                   </div>
@@ -479,7 +479,7 @@ function CreateDealDialog({
                               if (v.priceDOP) set("value", String(v.priceDOP));
                               setPropertySearch("");
                             }} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">
-                              <Car className="h-3.5 w-3.5 text-gray-300 shrink-0" />
+                              <DollarSign className="h-3.5 w-3.5 text-gray-300 shrink-0" />
                               <div>
                                 <p className="font-medium text-[12px]">{v.title}</p>
                                 {v.priceDOP && <p className="text-[10px] text-gray-400">{fmt(v.priceDOP, "DOP")}</p>}
@@ -617,7 +617,7 @@ function DealDetailSheet({
               <div className="flex items-center gap-2 mt-3 flex-wrap">
                 {d.property && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-gray-100 rounded-full px-2.5 py-1">
-                    <Car className="h-3 w-3" /> {d.property.title}
+                    <DollarSign className="h-3 w-3" /> {d.property.title}
                   </span>
                 )}
                 {/* Valor — click para editar */}

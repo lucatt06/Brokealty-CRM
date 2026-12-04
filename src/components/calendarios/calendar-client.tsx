@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, ChevronRight, Plus, X, Calendar, Phone,
-  Video, Car, CheckSquare, MessageSquare, MapPin, Clock,
+  Video, Home, FileText, CheckSquare, MessageSquare, MapPin, Clock,
   Search, ChevronDown, Trash2, Edit2,
   Link2, User, Check, Settings, Bell, LayoutGrid,
 } from "lucide-react";
@@ -69,10 +69,10 @@ const DEFAULT_SETTINGS: CalSettings = {
 const HOUR_HEIGHT = 56;
 
 const TYPE_META: Record<ApptType, { label: string; Icon: React.ElementType; color: string; bg: string; border: string; dot: string }> = {
-  VISITA_PROPIEDAD: { label: "Visita a Propiedad",  Icon: Car,           color: "text-blue-700",   bg: "bg-blue-50",   border: "border-blue-300",  dot: "bg-blue-500" },
+  VISITA_PROPIEDAD: { label: "Visita a Propiedad",  Icon: Home,          color: "text-blue-700",   bg: "bg-blue-50",   border: "border-blue-300",  dot: "bg-blue-500" },
   LLAMADA:       { label: "Llamada",         Icon: Phone,         color: "text-green-700",  bg: "bg-green-50",  border: "border-green-300", dot: "bg-green-500" },
   VIDEO_LLAMADA: { label: "Video Llamada",   Icon: Video,         color: "text-violet-700", bg: "bg-violet-50", border: "border-violet-300",dot: "bg-violet-500" },
-  FIRMA_CONTRATO:    { label: "Firma de contrato",      Icon: Car,           color: "text-orange-700", bg: "bg-orange-50", border: "border-orange-300",dot: "bg-orange-500" },
+  FIRMA_CONTRATO:    { label: "Firma de contrato",      Icon: FileText,      color: "text-orange-700", bg: "bg-orange-50", border: "border-orange-300",dot: "bg-orange-500" },
   ENTREGA_LLAVES:       { label: "Entrega",         Icon: CheckSquare,   color: "text-teal-700",   bg: "bg-teal-50",   border: "border-teal-300",  dot: "bg-teal-500" },
   SEGUIMIENTO:   { label: "Seguimiento",     Icon: MessageSquare, color: "text-gray-600",   bg: "bg-gray-100",  border: "border-gray-300",  dot: "bg-gray-400" },
 };

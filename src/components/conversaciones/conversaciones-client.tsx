@@ -21,7 +21,7 @@ import {
   User, Trash2,
   ChevronDown, ChevronUp, ArrowUpDown, SlidersHorizontal,
   ExternalLink, CheckSquare, Square, Calendar,
-  X, Car, Plus,
+  X, DollarSign, Plus,
   Minimize2, FileText, Clock,
   Mic, AlertTriangle,
   MapPin, BarChart3,
@@ -233,7 +233,7 @@ function DealTrack({ deal, stages, index }: { deal: Deal; stages: Stage[]; index
     <div className="px-4 py-2.5 flex items-center gap-3">
       {/* Property label */}
       <span className="text-[11px] text-muted-foreground truncate shrink-0 max-w-[90px]" title={propertyLabel}>
-        <Car className="inline h-3 w-3 mr-0.5 -mt-px" />
+        <DollarSign className="inline h-3 w-3 mr-0.5 -mt-px" />
         {propertyLabel}
       </span>
 
@@ -1681,7 +1681,7 @@ function CreateDealModal({ workspaceId, leadId, leadName, pipelineId, stages, pr
           </label>
           {selectedProperty ? (
             <div className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2">
-              <Car className="h-4 w-4 text-gray-300 shrink-0" />
+              <DollarSign className="h-4 w-4 text-gray-300 shrink-0" />
               <span className="text-sm flex-1">{selectedProperty.title}</span>
               <button onClick={() => { setPropertyId(""); setPropertySearch(""); }} className="text-gray-400 hover:text-gray-600">
                 <X className="h-3.5 w-3.5" />
@@ -1702,7 +1702,7 @@ function CreateDealModal({ workspaceId, leadId, leadName, pipelineId, stages, pr
                         if (v.priceDOP) setValue(String(v.priceDOP));
                         setPropertySearch("");
                       }} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-2">
-                        <Car className="h-3.5 w-3.5 text-gray-300 shrink-0" />
+                        <DollarSign className="h-3.5 w-3.5 text-gray-300 shrink-0" />
                         <div>
                           <p className="font-medium text-[12px]">{v.title}</p>
                           {v.priceDOP && <p className="text-[10px] text-gray-400">{v.priceDOP.toLocaleString()} DOP</p>}
