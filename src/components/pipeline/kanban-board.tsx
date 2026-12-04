@@ -232,7 +232,7 @@ function KanbanColumn({
   }
 
   return (
-    <div className="flex flex-col w-[260px] shrink-0">
+    <div className="flex flex-col w-[260px] shrink-0 h-full min-h-0">
       <div className="flex items-start justify-between mb-1 px-0.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="h-2 w-2 rounded-full shrink-0 mt-0.5" style={{ backgroundColor: color }} />
@@ -252,7 +252,7 @@ function KanbanColumn({
       <div
         ref={setNodeRef}
         className={cn(
-          "flex-1 min-h-[calc(100vh-220px)] rounded-xl p-2 space-y-2 transition-colors duration-150",
+          "flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl p-2 space-y-2 mb-4 transition-colors duration-150",
           isOver
             ? isWon ? "bg-green-50 ring-2 ring-green-300 ring-inset"
               : isLost ? "bg-red-50 ring-2 ring-red-300 ring-inset"
@@ -1058,7 +1058,7 @@ export function KanbanBoard({
           />
         </div>
       ) : (
-        <div className="flex-1 overflow-x-auto overflow-y-hidden">
+        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
           <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd as never}>
             <div className="flex gap-5 px-6 pt-5 h-full min-w-max">
               {pipeline.stages.map(stage => {
