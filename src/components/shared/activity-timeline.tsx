@@ -42,7 +42,7 @@ export const ACT_TITLE: Record<string, string> = {
   DEAL_WON:              "Negocio ganado",
   DEAL_LOST:             "Negocio perdido",
   TASK_COMPLETED:        "Tarea completada",
-  TASK_CREATED:          "Tarea programada",
+  TASK_CREATED:          "Tarea",
   NOTE_ADDED:            "Nota añadida",
   AI_ACTION:             "Acción IA",
   MESSAGE_SENT:          "Mensaje enviado",
@@ -170,10 +170,13 @@ export function ActivityTimeline({
   for (const act of [...activities].reverse()) {
     const d = new Date(act.createdAt);
     const now = new Date();
+    const upcoming = d.getTime() > now.getTime() && d.toDateString() !== now.toDateString();
     const label =
       d.toDateString() === now.toDateString()
         ? "Hoy"
-        : d
+        : upcoming
+          ? `Próximo · ${d.toLocaleDateString("es-DO", { month: "short", day: "numeric", year: "numeric" }).toUpperCase()}`
+          : d
             .toLocaleDateString("es-DO", { month: "short", day: "numeric", year: "numeric" })
             .toUpperCase();
     const last = groups[groups.length - 1];
@@ -213,6 +216,9 @@ export function ActivityTimeline({
                   <div className="flex-1 pb-3 min-w-0">
                     <p className="text-[11px] font-semibold text-foreground leading-tight">
                       {ACT_TITLE[act.type] ?? act.type}
+                      {new Date(act.createdAt).getTime() > Date.now() && (
+                        <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 py-px text-[9px] font-semibold text-blue-700 align-middle">Programada</span>
+                      )}
                     </p>
                     <ActivityBody type={act.type} description={act.description} />
                     <p className="text-[10px] text-muted-foreground/40 mt-1">

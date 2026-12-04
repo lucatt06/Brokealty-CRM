@@ -2368,7 +2368,7 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
   }
 
   const sections: { key: string; title: string; body: React.ReactNode }[] = [
-    { key: "activities", title: `Actividades (${lead.activities.length + lead.tasks.length})`, body: <ActivitiesTab activities={lead.activities} tasks={lead.tasks} /> },
+    { key: "activities", title: `Actividades (${lead.activities.length})`, body: <ActivitiesTab activities={lead.activities} tasks={lead.tasks} appointments={lead.appointments} /> },
     { key: "contact", title: "Detalles del contacto", body: <ContactDetails lead={lead} conversation={conversation} showHeader={false} /> },
     { key: "tasks", title: `Tareas (${lead.tasks.length})`, body: <TareasTab tasks={lead.tasks} workspaceId={lead.workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "notes", title: "Notas", body: <NotasTab notes={lead.activities} workspaceId={lead.workspaceId} leadId={lead.id} /> },
@@ -2388,15 +2388,26 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
   );
 }
 
-/** Las tareas (próximas acciones) también se listan aquí: se derivan de la tabla de tareas, con su fecha de creación. */
-export function ActivitiesTab({ activities, tasks = [] }: { activities: Activity[]; tasks?: Task[] }) {
-  const taskItems: Activity[] = tasks.map((t) => ({
-    id: `task-${t.id}`, type: "TASK_CREATED", userId: null, metadata: null, createdAt: t.createdAt,
-    description: t.dueAt
-      ? `${t.title} · Vence ${new Date(t.dueAt).toLocaleString("es-DO", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`
-      : t.title,
-  }));
-  const merged = [...activities, ...taskItems].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+/**
+ * Cronograma vertical del contacto: pasado y futuro en una sola línea de tiempo.
+ * Las tareas pendientes y las citas se ubican en su fecha de VENCIMIENTO / inicio (no en la de creación);
+ * así lo programado aparece arriba como "Programada" y baja al pasado cuando llega su fecha.
+ */
+export function ActivitiesTab({ activities, tasks = [], appointments = [] }: { activities: Activity[]; tasks?: Task[]; appointments?: Appointment[] }) {
+  const fmt = (d: string) => new Date(d).toLocaleString("es-DO", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const taskItems: Activity[] = tasks
+    .filter((t) => t.dueAt && t.status !== "COMPLETADA" && t.status !== "CANCELADA")
+    .map((t) => ({ id: `task-${t.id}`, type: "TASK_CREATED", userId: null, metadata: null, createdAt: t.dueAt as string, description: `${t.title} · Vence ${fmt(t.dueAt as string)}` }));
+  const apptItems: Activity[] = appointments
+    .filter((a) => a.status !== "CANCELADA")
+    .map((a) => ({
+      id: `appt-${a.id}`, userId: null, metadata: null, createdAt: a.startAt,
+      type: a.status === "COMPLETADA" ? "APPOINTMENT_COMPLETED" : "APPOINTMENT_CREATED",
+      description: `${a.title} · ${fmt(a.startAt)}${a.location ? ` · ${a.location}` : ""}`,
+    }));
+  // Las citas se muestran por su fecha de inicio: se descartan los avisos de "cita creada/completada" del registro.
+  const base = activities.filter((a) => a.type !== "APPOINTMENT_CREATED" && a.type !== "APPOINTMENT_COMPLETED");
+  const merged = [...base, ...taskItems, ...apptItems].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   return (
     <ActivityTimeline
       activities={merged}

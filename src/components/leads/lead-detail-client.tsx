@@ -464,7 +464,7 @@ function RightStack({ lead, workspaceId, canManage, open, setOpen }: {
   }
 
   const sections: { key: string; title: string; body: React.ReactNode }[] = [
-    { key: "activities", title: `Actividades (${lead.activities.length + lead.tasks.length})`, body: <ActivitiesTab activities={lead.activities} tasks={lead.tasks} /> },
+    { key: "activities", title: `Actividades (${lead.activities.length})`, body: <ActivitiesTab activities={lead.activities} tasks={lead.tasks} appointments={lead.appointments} /> },
     { key: "tasks", title: `Tareas (${lead.tasks.length})`, body: <TareasTab tasks={lead.tasks} workspaceId={workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "notes", title: "Notas", body: <NotasTab notes={lead.activities} workspaceId={workspaceId} leadId={lead.id} /> },
     { key: "appointments", title: `Citas (${lead.appointments.length})`, body: <CitasTab appointments={lead.appointments} workspaceId={workspaceId} leadId={lead.id} showHeader={false} /> },
