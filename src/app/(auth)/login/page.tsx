@@ -1,10 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Building2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { login } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,13 +46,8 @@ export default function LoginPage() {
       {/* Card */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-8">
         {/* Logo */}
-        <div className="flex items-center gap-2.5 mb-8">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Building2 className="h-4 w-4 text-white" />
-          </div>
-          <span className="text-[17px] font-bold tracking-tight text-foreground">
-            Brokealty CRM
-          </span>
+        <div className="mb-8">
+          <Image src="/logo.png" alt="Brokealty CRM" width={900} height={184} priority className="h-auto w-[190px]" />
         </div>
 
         <h1 className="text-[20px] font-semibold text-foreground mb-1">

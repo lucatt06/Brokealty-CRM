@@ -1,13 +1,13 @@
 import Link from "next/link";
+import Image from "next/image";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#F5F5F5]">
       <header className="bg-white border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-md bg-primary flex items-center justify-center text-white text-sm font-bold">A</div>
-            <span className="text-[15px] font-bold text-gray-900">Brokealty CRM</span>
+          <Link href="/" aria-label="Brokealty CRM">
+            <Image src="/logo.png" alt="Brokealty CRM" width={900} height={184} className="h-auto w-[140px]" />
           </Link>
           <nav className="flex items-center gap-4 text-[13px] text-gray-500">
             <Link href="/legal/privacidad" className="hover:text-gray-900">Privacidad</Link>

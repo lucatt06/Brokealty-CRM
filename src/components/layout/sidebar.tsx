@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -101,15 +102,9 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
     <aside className="flex h-screen w-[220px] flex-col border-r border-sidebar-border bg-sidebar">
       {/* Logo + Workspace selector */}
       <div className="border-b border-sidebar-border px-4 py-3">
-        <div className="mb-3 flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
-            <Building2 className="h-4 w-4 text-white" />
-          </div>
-          <span className="flex-1 text-[15px] font-bold tracking-tight text-foreground">
-            Brokealty CRM
-          </span>
-          <NotificationsBell />
-        </div>
+        <Link href="/dashboard" aria-label="Brokealty CRM" className="mb-3 block">
+          <Image src="/logo.png" alt="Brokealty CRM" width={900} height={184} priority className="h-auto w-[150px]" />
+        </Link>
 
         {/* Workspace selector */}
         {workspace && (
@@ -165,7 +160,8 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
       ]} />
 
       {/* Footer: menú del usuario */}
-      <div className="border-t border-sidebar-border px-2 py-2">
+      <div className="relative border-t border-sidebar-border px-2 py-2">
+        <div className="absolute right-8 top-1/2 z-10 -translate-y-1/2"><NotificationsBell /></div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
         <button type="button" aria-label="Menú de usuario" className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted">
@@ -177,7 +173,7 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
             </Avatar>
             <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-green-500" />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 pr-8">
             <p className="truncate text-xs font-medium text-foreground">{currentUser?.name ?? "Sin sesión"}</p>
             <p className="text-[10px] text-muted-foreground">{currentUser ? (ROLE_LABEL[currentUser.role] ?? currentUser.role) : ""}</p>
           </div>
