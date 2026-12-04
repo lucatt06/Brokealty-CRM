@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { fireAutomationTrigger } from "@/lib/jobs/run-automations";
 import { parseWorkspaceDate } from "@/lib/dates";
+import { safeAction, UserError } from "@/lib/action-error";
 
 // ── Notas ────────────────────────────────────────────────
 export async function addNote(workspaceId: string, leadId: string, content: string) {
@@ -17,6 +18,26 @@ export async function addNote(workspaceId: string, leadId: string, content: stri
   });
   revalidatePath("/conversaciones");
 }
+
+/** Guarda la nota y, en la misma transacción, una tarea pendiente para el día y la hora elegidos. */
+async function addNoteAndTask__impl(workspaceId: string, leadId: string, content: string, taskTitle: string, dueAt: string) {
+  const ctx = await requireCtx();
+  assertWorkspace(ctx, workspaceId);
+  await assertOwns("lead", leadId, ctx.workspace.id);
+  const note = content.trim();
+  if (!note) throw new UserError("Escribe la nota antes de guardarla.");
+  if (!dueAt) throw new UserError("Elige el día y la hora de la tarea.");
+  const due = await parseWorkspaceDate(dueAt, ctx.workspace.id);
+  if (isNaN(due.getTime())) throw new UserError("El día y la hora de la tarea no son válidos.");
+  const title = taskTitle.trim().slice(0, 120) || "Seguimiento";
+  await prisma.$transaction([
+    prisma.activity.create({ data: { workspaceId, leadId, type: "NOTE_ADDED", description: note } }),
+    prisma.task.create({ data: { workspaceId, leadId, title, priority: "MEDIA", dueAt: due, assignedTo: ctx.user.id } }),
+  ]);
+  revalidatePath("/conversaciones");
+  revalidatePath("/tareas");
+}
+export async function addNoteAndTask(...args: Parameters<typeof addNoteAndTask__impl>) { return safeAction(() => addNoteAndTask__impl(...args)); }
 
 // ── Tareas ───────────────────────────────────────────────
 export async function createTask(

@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { updateDealStage, updateDealStatus, createDeal, closeDeal } from "@/app/actions/deals";
 import { ModalShell } from "@/components/agentes/action-modals";
 import { registerPayment, deletePayment } from "@/app/actions/payments";
-import { addNote, createTask, toggleTask, deleteTask, createAppointment, updateAppointmentStatus } from "@/app/actions/leads";
+import { addNote, addNoteAndTask, createTask, toggleTask, deleteTask, createAppointment, updateAppointmentStatus } from "@/app/actions/leads";
 import { markConversationRead, sendMessage, sendVoiceNote, sendAttachment, setConversationAiHandled, type Channel } from "@/app/actions/conversaciones";
 import { uploadVoiceNote } from "@/app/actions/storage";
 import { useRouter } from "next/navigation";
@@ -1842,36 +1842,137 @@ const APPT_STATUS_LABEL: Record<string, string> = {
 };
 
 // ── NotasTab ────────────────────────────────────────────
+type NoteKind = "nota" | "llamada" | "mensaje";
+type CallOutcome = "contestó" | "no contestó" | "buzón";
+const CALL_OUTCOMES: { id: CallOutcome; label: string }[] = [
+  { id: "contestó", label: "Contestó" }, { id: "no contestó", label: "No contestó" }, { id: "buzón", label: "Buzón" },
+];
+
+/** Mañana a las 9:00 como valor inicial de la tarea (hora "de pared", la interpreta el servidor en la zona del workspace). */
+function tomorrowNineAm() {
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`;
+}
+
 export function NotasTab({ notes, workspaceId, leadId }: { notes: Activity[]; workspaceId: string; leadId: string }) {
   const [text, setText] = useState("");
+  const [kind, setKind] = useState<NoteKind>("nota");
+  const [outcome, setOutcome] = useState<CallOutcome>("contestó");
+  const [duration, setDuration] = useState("");
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [dueAt, setDueAt] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
   const noteList = notes.filter((a) => a.type === "NOTE_ADDED").slice().reverse();
 
-  async function save() {
-    if (!text.trim()) return;
-    setSaving(true);
-    await addNote(workspaceId, leadId, text.trim());
-    router.refresh();
-    setText("");
-    setSaving(false);
+  // Una llamada puede guardarse sin texto (solo resultado y duración); el resto necesita texto.
+  const canSave = kind === "llamada" || text.trim().length > 0;
+
+  /** Texto final de la nota, con el mismo formato que "Registrar llamada" de las tarjetas de Negocios. */
+  function buildContent() {
+    const t = text.trim();
+    if (kind === "llamada") {
+      return [`📞 Llamada — ${outcome}`, duration ? `Duración: ${duration} min` : null, t || null].filter(Boolean).join(" · ");
+    }
+    if (kind === "mensaje") return `💬 Mensaje — ${t}`;
+    return t;
   }
+
+  function reset() { setText(""); setDuration(""); setKind("nota"); setOutcome("contestó"); setTaskOpen(false); setDueAt(""); }
+
+  async function save(withTask: boolean) {
+    if (!canSave || saving) return;
+    setSaving(true); setError("");
+    try {
+      if (withTask) {
+        const head = text.trim() || (kind === "llamada" ? `llamada (${outcome})` : "");
+        unwrap(await addNoteAndTask(workspaceId, leadId, buildContent(), `Seguimiento: ${head.split("\n")[0].slice(0, 80)}`, dueAt));
+      } else {
+        await addNote(workspaceId, leadId, buildContent());
+      }
+      router.refresh();
+      reset();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar la nota.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const KIND_BTN = "h-7 w-7 flex items-center justify-center rounded-md border transition-colors";
 
   return (
     <div className="flex flex-col h-full">
       <div className="p-3 border-b border-border">
+        {/* Tipo de nota: llamada o mensaje (igual que los iconos de las tarjetas de Negocios) */}
+        <div className="flex items-center gap-1.5 mb-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">Nota de</span>
+          <button type="button" title="Llamada" aria-label="Nota de llamada" aria-pressed={kind === "llamada"}
+            onClick={() => setKind(kind === "llamada" ? "nota" : "llamada")}
+            className={cn(KIND_BTN, kind === "llamada" ? "border-green-400 bg-green-50 text-green-700" : "border-border text-gray-400 hover:text-primary hover:bg-primary/5")}>
+            <Phone className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" title="Mensaje" aria-label="Nota de mensaje" aria-pressed={kind === "mensaje"}
+            onClick={() => setKind(kind === "mensaje" ? "nota" : "mensaje")}
+            className={cn(KIND_BTN, kind === "mensaje" ? "border-blue-400 bg-blue-50 text-blue-700" : "border-border text-gray-400 hover:text-primary hover:bg-primary/5")}>
+            <MessageCircle className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {kind === "llamada" && (
+          <div className="flex items-center gap-1.5 mb-2 flex-wrap" data-testid="call-fields">
+            {CALL_OUTCOMES.map((o) => (
+              <button key={o.id} type="button" onClick={() => setOutcome(o.id)}
+                className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                  outcome === o.id ? "border-green-400 bg-green-50 text-green-700" : "border-border text-muted-foreground hover:border-gray-300")}>
+                {o.label}
+              </button>
+            ))}
+            <span className="flex items-center gap-1 ml-auto text-[11px] text-muted-foreground">
+              <input type="number" min={0} value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" aria-label="Duración en minutos"
+                className="w-12 rounded-md border border-border px-1.5 py-0.5 text-[11px] outline-none focus:ring-1 focus:ring-primary" /> min
+            </span>
+          </div>
+        )}
+
         <textarea
           value={text} onChange={(e) => setText(e.target.value)}
-          placeholder="Escribe una nota…"
+          placeholder={kind === "llamada" ? "¿Qué se habló en la llamada?" : kind === "mensaje" ? "¿Qué mensaje se envió o se recibió?" : "Escribe una nota…"}
           rows={3}
           className="w-full resize-none text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 outline-none placeholder:text-amber-400 text-amber-900 focus:ring-1 focus:ring-amber-300"
         />
-        <div className="flex justify-end mt-1.5">
-          <Button size="sm" disabled={!text.trim() || saving} onClick={save}
+
+        {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+
+        <div className="flex justify-end gap-1.5 mt-1.5">
+          <Button size="sm" variant="outline" disabled={!canSave || saving} aria-expanded={taskOpen}
+            onClick={() => { if (!taskOpen && !dueAt) setDueAt(tomorrowNineAm()); setTaskOpen((v) => !v); }}
+            className="h-7 px-3 text-xs border-amber-300 text-amber-700 hover:bg-amber-50">
+            <CheckSquare className="h-3 w-3 mr-1" /> Nota y tarea
+          </Button>
+          <Button size="sm" disabled={!canSave || saving} onClick={() => save(false)}
             className="h-7 px-3 text-xs bg-amber-500 hover:bg-amber-600">
-            {saving ? "Guardando…" : "Guardar nota"}
+            {saving && !taskOpen ? "Guardando…" : "Guardar nota"}
           </Button>
         </div>
+
+        {/* Día y hora de la tarea, en una sola fila */}
+        {taskOpen && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-1.5" data-testid="task-row">
+            <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0 ml-1" />
+            <input type="date" value={dueAt.slice(0, 10)} aria-label="Día de la tarea"
+              onChange={(e) => setDueAt(`${e.target.value}T${dueAt.slice(11, 16) || "09:00"}`)}
+              className="min-w-0 flex-1 rounded-md border border-amber-200 bg-white px-1.5 py-1 text-[11px] outline-none focus:ring-1 focus:ring-amber-300" />
+            <input type="time" value={dueAt.slice(11, 16)} aria-label="Hora de la tarea"
+              onChange={(e) => setDueAt(`${dueAt.slice(0, 10)}T${e.target.value}`)}
+              className="w-[108px] rounded-md border border-amber-200 bg-white px-1.5 py-1 text-[11px] outline-none focus:ring-1 focus:ring-amber-300" />
+            <Button size="sm" disabled={dueAt.length < 16 || saving} onClick={() => save(true)} className="h-7 w-full px-2.5 text-[11px] bg-amber-500 hover:bg-amber-600">
+              {saving ? "Guardando…" : "Guardar nota y tarea"}
+            </Button>
+          </div>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {noteList.length === 0 ? (
