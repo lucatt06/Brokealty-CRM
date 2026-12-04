@@ -25,14 +25,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useEffect, useState } from "react";
-import { LogOut, UserCircle, LifeBuoy, ChevronsUpDown } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { NotificationsBell } from "@/components/layout/notifications-bell";
-import { logout } from "@/app/actions/auth";
-import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
+import { AccountMenu } from "@/components/layout/workspace-switcher";
 import { useUnreadConversationsBadge } from "@/components/layout/unread-badge-context";
 
 type NavItemDef = { label: string; href: string; icon: React.ElementType; badge?: number };
@@ -102,18 +98,9 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
     <aside className="flex h-screen w-[220px] flex-col border-r border-sidebar-border bg-sidebar">
       {/* Logo + Workspace selector */}
       <div className="border-b border-sidebar-border px-4 py-3">
-        <Link href="/dashboard" aria-label="Brokealty CRM" className="mb-3 flex justify-center">
+        <Link href="/dashboard" aria-label="Brokealty CRM" className="flex justify-center">
           <Image src="/logo.png" alt="Brokealty CRM" width={900} height={184} priority className="h-auto w-[150px]" />
         </Link>
-
-        {/* Workspace selector */}
-        {workspace && (
-          <WorkspaceSwitcher
-            workspace={workspace}
-            allWorkspaces={allWorkspaces ?? null}
-            roleLabel={currentUser ? (ROLE_LABEL[currentUser.role] ?? currentUser.role) : ""}
-          />
-        )}
       </div>
 
       {/* Search */}
@@ -162,31 +149,13 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
       {/* Footer: menú del usuario */}
       <div className="relative border-t border-sidebar-border px-2 py-2">
         <div className="absolute right-8 top-1/2 z-10 -translate-y-1/2"><NotificationsBell /></div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="Menú de usuario" className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted">
-          <div className="relative">
-            <Avatar className="h-7 w-7">
-              <AvatarFallback className="text-[11px] bg-muted">
-                {currentUser?.name ? currentUser.name.slice(0, 2).toUpperCase() : "?"}
-              </AvatarFallback>
-            </Avatar>
-            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-green-500" />
-          </div>
-          <div className="min-w-0 flex-1 pr-8">
-            <p className="truncate text-xs font-medium text-foreground">{currentUser?.name ?? "Sin sesión"}</p>
-            <p className="text-[10px] text-muted-foreground">{currentUser ? (ROLE_LABEL[currentUser.role] ?? currentUser.role) : ""}</p>
-          </div>
-          <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
-        </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-52">
-            <DropdownMenuItem asChild><Link href="/configuracion?tab=perfil" className="cursor-pointer gap-2"><UserCircle className="h-4 w-4" /> Mi perfil</Link></DropdownMenuItem>
-            <DropdownMenuItem asChild><Link href="/bro" className="cursor-pointer gap-2"><LifeBuoy className="h-4 w-4" /> Ayuda (pregúntale a Bro)</Link></DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => void logout()} className="cursor-pointer gap-2 text-red-600 focus:text-red-600"><LogOut className="h-4 w-4" /> Cerrar sesión</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {workspace ? (
+          <AccountMenu
+            user={currentUser ?? null}
+            roleLabel={currentUser ? (ROLE_LABEL[currentUser.role] ?? currentUser.role) : ""}
+            workspace={workspace} allWorkspaces={allWorkspaces ?? null} isSuperAdmin={!!isSuperAdmin}
+          />
+        ) : null}
       </div>
     </aside>
   );

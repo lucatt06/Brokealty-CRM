@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronsUpDown, Plus, MoreVertical, Copy, Check, Loader2, Settings2, Ban, PlayCircle, Trash2, AlertTriangle } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserCircle, LifeBuoy, Plus, MoreVertical, Copy, Check, Loader2, Settings2, Ban, PlayCircle, Trash2, AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { logout } from "@/app/actions/auth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { switchActiveWorkspace, createTenant, duplicateTenant, setTenantActive, deleteTenant, updateTenantPlan } from "@/app/actions/workspaces";
@@ -14,8 +16,9 @@ type WorkspaceListItem = WorkspaceInfo & { isActive: boolean; plan: string };
 
 const PLAN_LABEL: Record<string, string> = { STARTER: "Starter", PRO: "Pro", ENTERPRISE: "Enterprise" };
 
-export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
-  workspace: WorkspaceInfo; allWorkspaces: WorkspaceListItem[] | null; roleLabel: string;
+export function AccountMenu({ user, roleLabel, workspace, allWorkspaces, isSuperAdmin }: {
+  user: { name: string } | null; roleLabel: string;
+  workspace: WorkspaceInfo; allWorkspaces: WorkspaceListItem[] | null; isSuperAdmin: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -25,17 +28,20 @@ export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
   const [detailsFor, setDetailsFor] = useState<WorkspaceListItem | null>(null);
   const [switching, setSwitching] = useState(false);
 
-  const isSuperAdmin = allWorkspaces !== null;
+  // La lista de cuentas aparece para Super Admin y para quien pertenece a más de una inmobiliaria.
+  const showAccounts = !!allWorkspaces && (isSuperAdmin || allWorkspaces.length > 1);
+
+  function close() { setOpen(false); setMenuForId(null); }
 
   async function handleSwitch(id: string) {
-    if (id === workspace.id) { setOpen(false); return; }
+    if (id === workspace.id) { close(); return; }
     setSwitching(true);
     try {
       unwrap(await switchActiveWorkspace(id));
-      setOpen(false);
+      close();
       router.refresh();
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : "No se pudo cambiar de tenant.");
+      window.alert(e instanceof Error ? e.message : "No se pudo cambiar de cuenta.");
     } finally {
       setSwitching(false);
     }
@@ -43,74 +49,93 @@ export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
 
   return (
     <div className="relative">
-      <button
-        onClick={() => isSuperAdmin && setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted transition-colors"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <Avatar className="h-6 w-6 shrink-0">
-            <AvatarFallback className="text-[10px] bg-primary text-primary-foreground">
-              {workspace.name.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
+      <button type="button" aria-label="Menú de usuario" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted">
+        <div className="relative">
+          <Avatar className="h-7 w-7">
+            <AvatarFallback className="text-[11px] bg-muted">{user?.name ? user.name.slice(0, 2).toUpperCase() : "?"}</AvatarFallback>
           </Avatar>
-          <div className="text-left min-w-0">
-            <p className="truncate text-xs font-medium text-foreground">{workspace.name}</p>
-            <p className="text-[10px] text-muted-foreground">{roleLabel}</p>
-          </div>
+          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-green-500" />
         </div>
-        {isSuperAdmin && <ChevronsUpDown className="h-3 w-3 shrink-0 text-muted-foreground" />}
+        <div className="min-w-0 flex-1 pr-8">
+          <p className="truncate text-xs font-medium text-foreground">{user?.name ?? "Sin sesión"}</p>
+          <p className="truncate text-[10px] text-muted-foreground" data-testid="company-name">{workspace.name}</p>
+        </div>
+        <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
       </button>
 
       <AnimatePresence>
-        {open && isSuperAdmin && (
+        {open && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => { setOpen(false); setMenuForId(null); }} />
+            <div className="fixed inset-0 z-40" onClick={close} />
             <motion.div
-              initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
+              initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
               transition={{ duration: 0.12 }}
-              className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-gray-200 rounded-lg shadow-xl py-1.5 max-h-80 overflow-y-auto"
+              className="absolute bottom-full left-0 right-0 mb-1 z-50 bg-white border border-gray-200 rounded-lg shadow-xl py-1.5"
+              role="menu"
             >
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400">Tenants</p>
-              {allWorkspaces!.map((ws) => (
-                <div key={ws.id} className="relative flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 rounded-md mx-1">
-                  <button onClick={() => handleSwitch(ws.id)} disabled={switching} className="flex items-center gap-2 flex-1 min-w-0 text-left">
-                    <Avatar className="h-6 w-6 shrink-0">
-                      <AvatarFallback className={cn("text-[10px]", ws.isActive ? "bg-primary/10 text-primary" : "bg-gray-100 text-gray-400")}>
-                        {ws.name.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className={cn("truncate text-[12.5px] flex-1", ws.isActive ? "text-gray-700" : "text-gray-400")}>{ws.name}</span>
-                    {!ws.isActive && <span className="text-[9.5px] font-medium text-red-500 bg-red-50 rounded-full px-1.5 py-0.5 shrink-0">Suspendido</span>}
-                    {ws.id === workspace.id && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                  </button>
-                  <button onClick={(e) => { e.stopPropagation(); setMenuForId(menuForId === ws.id ? null : ws.id); }}
-                    className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded shrink-0">
-                    <MoreVertical className="h-3.5 w-3.5" />
-                  </button>
-                  {menuForId === ws.id && (
-                    <div className="absolute right-1 top-8 z-10 bg-white border border-gray-200 rounded-lg shadow-lg py-1 w-40">
-                      <button
-                        onClick={() => { setDuplicateFor(ws); setMenuForId(null); setOpen(false); }}
-                        className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-                      >
-                        <Copy className="h-3.5 w-3.5" /> Duplicar
-                      </button>
-                      <button
-                        onClick={() => { setDetailsFor(ws); setMenuForId(null); setOpen(false); }}
-                        className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-                      >
-                        <Settings2 className="h-3.5 w-3.5" /> Detalles
+              <div className="px-3 pb-1.5 border-b border-gray-100 mb-1">
+                <p className="truncate text-[12.5px] font-semibold text-gray-800">{user?.name}</p>
+                <p className="truncate text-[11px] text-gray-400">{roleLabel}</p>
+              </div>
+
+              {showAccounts && (
+                <div className="border-b border-gray-100 pb-1.5 mb-1" data-testid="account-list">
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400">Subcuentas</p>
+                  <div className="max-h-56 overflow-y-auto">
+                    {allWorkspaces!.map((ws) => (
+                      <div key={ws.id} data-tenant={ws.name} className="relative flex items-center gap-1.5 px-2 py-1.5 hover:bg-gray-50 rounded-md mx-1">
+                        <button onClick={() => handleSwitch(ws.id)} disabled={switching} className="flex items-center gap-2 flex-1 min-w-0 text-left">
+                          <Avatar className="h-6 w-6 shrink-0">
+                            <AvatarFallback className={cn("text-[10px]", ws.isActive ? "bg-primary/10 text-primary" : "bg-gray-100 text-gray-400")}>
+                              {ws.name.slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className={cn("truncate text-[12.5px] flex-1", ws.isActive ? "text-gray-700" : "text-gray-400")}>{ws.name}</span>
+                          {!ws.isActive && <span className="text-[9.5px] font-medium text-red-500 bg-red-50 rounded-full px-1.5 py-0.5 shrink-0">Suspendido</span>}
+                          {ws.id === workspace.id && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                        </button>
+                        {isSuperAdmin && (
+                          <button onClick={(e) => { e.stopPropagation(); setMenuForId(menuForId === ws.id ? null : ws.id); }}
+                            aria-label={`Opciones de ${ws.name}`} className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded shrink-0">
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {isSuperAdmin && menuForId === ws.id && (
+                          <div className="absolute right-1 top-8 z-10 bg-white border border-gray-200 rounded-lg shadow-lg py-1 w-36">
+                            <button onClick={() => { setDuplicateFor(ws); close(); }}
+                              className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                              <Copy className="h-3.5 w-3.5" /> Duplicar
+                            </button>
+                            <button onClick={() => { setDetailsFor(ws); close(); }}
+                              className="w-full text-left px-3 py-2 text-[12.5px] text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                              <Settings2 className="h-3.5 w-3.5" /> Detalles
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {isSuperAdmin && (
+                    <div className="px-1 pt-1">
+                      <button onClick={() => { setCreateOpen(true); close(); }}
+                        className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] font-medium text-primary hover:bg-primary/5 rounded-md">
+                        <Plus className="h-3.5 w-3.5" /> Crear subcuenta
                       </button>
                     </div>
                   )}
                 </div>
-              ))}
-              <div className="border-t border-gray-100 mt-1.5 pt-1.5 px-1">
-                <button
-                  onClick={() => { setCreateOpen(true); setOpen(false); }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] font-medium text-primary hover:bg-primary/5 rounded-md"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Crear tenant
+              )}
+
+              <div className="px-1">
+                <Link href="/configuracion?tab=perfil" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
+                  <UserCircle className="h-4 w-4" /> Mi perfil
+                </Link>
+                <Link href="/bro" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
+                  <LifeBuoy className="h-4 w-4" /> Ayuda (pregúntale a Bro)
+                </Link>
+                <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-red-600 hover:bg-red-50 rounded-md">
+                  <LogOut className="h-4 w-4" /> Cerrar sesión
                 </button>
               </div>
             </motion.div>
@@ -121,18 +146,10 @@ export function WorkspaceSwitcher({ workspace, allWorkspaces, roleLabel }: {
       <AnimatePresence>
         {createOpen && <CreateTenantModal onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); router.refresh(); }} />}
         {duplicateFor && (
-          <DuplicateTenantModal
-            source={duplicateFor}
-            onClose={() => setDuplicateFor(null)}
-            onDuplicated={() => { setDuplicateFor(null); router.refresh(); }}
-          />
+          <DuplicateTenantModal source={duplicateFor} onClose={() => setDuplicateFor(null)} onDuplicated={() => { setDuplicateFor(null); router.refresh(); }} />
         )}
         {detailsFor && (
-          <TenantDetailsModal
-            tenant={detailsFor}
-            onClose={() => setDetailsFor(null)}
-            onChanged={() => { setDetailsFor(null); router.refresh(); }}
-          />
+          <TenantDetailsModal tenant={detailsFor} onClose={() => setDetailsFor(null)} onChanged={() => { setDetailsFor(null); router.refresh(); }} />
         )}
       </AnimatePresence>
     </div>

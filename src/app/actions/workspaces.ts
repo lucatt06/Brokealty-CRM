@@ -46,14 +46,22 @@ async function uniqueSlug(base: string) {
   return slug;
 }
 
-// ── Cambiar de tenant (solo Super Admin) ────────────────────────
+// ── Cambiar de cuenta (Super Admin: cualquiera; resto: donde sea miembro) ────────────────────────
 
 async function switchActiveWorkspace__impl(workspaceId: string) {
   const ctx = await getActiveWorkspace();
-  if (!ctx?.isSuperAdmin) throw new UserError("Solo un Super Admin puede cambiar de tenant.");
+  if (!ctx) throw new UserError("Tu sesión expiró. Inicia sesión de nuevo.");
 
   const target = await prisma.workspace.findUnique({ where: { id: workspaceId } });
-  if (!target) throw new UserError("Ese tenant ya no existe.");
+  if (!target) throw new UserError("Esa cuenta ya no existe.");
+  // Solo un Super Admin entra a cualquier cuenta; el resto, únicamente a donde tiene membresía activa.
+  if (!ctx.isSuperAdmin) {
+    const member = await prisma.workspaceUser.findFirst({
+      where: { userId: ctx.user.id, workspaceId, isActive: true, workspace: { isActive: true } },
+      select: { id: true },
+    });
+    if (!member) throw new UserError("No tienes acceso a esa cuenta.");
+  }
 
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_WORKSPACE_COOKIE, workspaceId, { httpOnly: true, sameSite: "lax", path: "/" });

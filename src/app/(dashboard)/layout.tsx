@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { UnreadBadgeProvider } from "@/components/layout/unread-badge-context";
 import { prisma } from "@/lib/prisma";
-import { getActiveWorkspace, listAllWorkspacesForSwitcher } from "@/lib/auth/active-workspace";
+import { getActiveWorkspace, listAllWorkspacesForSwitcher, listMyWorkspacesForSwitcher } from "@/lib/auth/active-workspace";
 import { ErrorToaster } from "@/components/layout/error-toaster";
 import { dayBoundsIn, workspaceTimezone } from "@/lib/dates";
 
@@ -42,7 +42,7 @@ export default async function DashboardLayout({
 
   const [badges, allWorkspaces] = await Promise.all([
     getSidebarBadges(ctx.workspace.id),
-    ctx.isSuperAdmin ? listAllWorkspacesForSwitcher() : Promise.resolve(null),
+    ctx.isSuperAdmin ? listAllWorkspacesForSwitcher() : listMyWorkspacesForSwitcher(ctx.user.id),
   ]);
 
   return (

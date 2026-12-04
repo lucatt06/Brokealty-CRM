@@ -16,7 +16,7 @@ export type ActiveWorkspaceContext = {
  * Resuelve el tenant activo de la sesión actual:
  * - Super Admin: puede estar viendo cualquier workspace (elegido vía cookie, con
  *   fallback al primero disponible) — es cross-workspace por diseño.
- * - Administrador / Agente: siempre su único workspace, la cookie no aplica.
+ * - Administrador / Agente: su workspace; si tiene membresía en varios, la cookie elige entre ellos.
  */
 export const getActiveWorkspace = cache(async (): Promise<ActiveWorkspaceContext | null> => {
   const user = await getSessionUser();
@@ -57,7 +57,10 @@ export const getActiveWorkspace = cache(async (): Promise<ActiveWorkspaceContext
   }
 
   // Una inmobiliaria suspendida por el Super Admin bloquea el acceso de todo su equipo.
-  const membership = memberships.find((m) => m.isActive && m.workspace.isActive);
+  // Si la persona pertenece a varias inmobiliarias, la cookie (validada contra sus membresías) elige cuál está viendo.
+  const usable = memberships.filter((m) => m.isActive && m.workspace.isActive);
+  const selectedId = (await cookies()).get(ACTIVE_WORKSPACE_COOKIE)?.value;
+  const membership = usable.find((m) => m.workspaceId === selectedId) ?? usable[0];
   if (!membership) return null;
 
   return {
@@ -67,6 +70,16 @@ export const getActiveWorkspace = cache(async (): Promise<ActiveWorkspaceContext
     isSuperAdmin: false,
   };
 });
+
+/** Cuentas a las que puede cambiarse alguien que NO es Super Admin: solo aquellas donde tiene membresía activa. */
+export async function listMyWorkspacesForSwitcher(userId: string) {
+  const rows = await prisma.workspaceUser.findMany({
+    where: { userId, isActive: true, workspace: { isActive: true } },
+    orderBy: { joinedAt: "asc" },
+    select: { workspace: { select: { id: true, name: true, slug: true, logoUrl: true, isActive: true, plan: true } } },
+  });
+  return rows.map((r) => r.workspace);
+}
 
 export async function listAllWorkspacesForSwitcher() {
   const workspaces = await prisma.workspace.findMany({
