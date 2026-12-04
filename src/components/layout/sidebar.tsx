@@ -102,7 +102,7 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
     <aside className="flex h-screen w-[220px] flex-col border-r border-sidebar-border bg-sidebar">
       {/* Logo + Workspace selector */}
       <div className="border-b border-sidebar-border px-4 py-3">
-        <Link href="/dashboard" aria-label="Brokealty CRM" className="mb-3 block">
+        <Link href="/dashboard" aria-label="Brokealty CRM" className="mb-3 flex justify-center">
           <Image src="/logo.png" alt="Brokealty CRM" width={900} height={184} priority className="h-auto w-[150px]" />
         </Link>
 
