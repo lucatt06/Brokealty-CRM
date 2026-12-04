@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  DndContext, DragStartEvent, DragOverlay,
+  DndContext, DragStartEvent, DragOverlay, CollisionDetection, pointerWithin, rectIntersection,
   PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
 } from "@dnd-kit/core";
 import { motion, AnimatePresence } from "framer-motion";
@@ -214,18 +214,18 @@ function KanbanColumn({
 
   if (collapsed) {
     return (
-      <div ref={setNodeRef} className={cn("flex flex-col items-center w-10 shrink-0 rounded-xl transition-colors", isOver && "bg-blue-50 ring-2 ring-primary/25 ring-inset")}>
+      <div ref={setNodeRef} className={cn("flex flex-col items-center w-7 -mx-2 shrink-0 rounded-xl transition-colors", isOver && "bg-blue-50 ring-2 ring-primary/25 ring-inset")}>
         <button onClick={onCollapse}
-          className="mt-3 mb-2 h-7 w-7 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
+          className="mt-3 mb-2 h-6 w-6 flex items-center justify-center rounded-md hover:bg-gray-100 transition-colors">
           <ChevronLeft className="h-4 w-4 text-gray-400 rotate-180" />
         </button>
         <div className="flex-1 flex items-center justify-center">
-          <span className="text-[11px] font-semibold whitespace-nowrap"
+          <span className="text-[10.5px] font-semibold whitespace-nowrap"
             style={{ color, writingMode: "vertical-rl", transform: "rotate(180deg)" }}>
             {label}
           </span>
         </div>
-        <span className="mb-3 text-[10px] text-gray-400 font-medium">{count}</span>
+        <span className="mb-3 text-[9.5px] text-gray-400 font-medium">{count}</span>
       </div>
     );
   }
@@ -279,6 +279,12 @@ function KanbanColumn({
     </div>
   );
 }
+
+/** La columna destino es la que está bajo el cursor (las encogidas son muy angostas para rectIntersection). */
+const columnCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : rectIntersection(args);
+};
 
 /** Etapas que arrancan encogidas al abrir Negocios. */
 const DEFAULT_COLLAPSED_STAGES: readonly string[] = ["Reactivación", "Contactado", "No Responde"];
@@ -1056,7 +1062,7 @@ export function KanbanBoard({
         </div>
       ) : (
         <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
-          <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd as never}>
+          <DndContext sensors={sensors} collisionDetection={columnCollision} onDragStart={handleDragStart} onDragEnd={handleDragEnd as never}>
             <div className="flex gap-5 px-6 pt-5 h-full min-w-max">
               {pipeline.stages.map(stage => {
                 const stageDeals = filterAndSort(openDeals.filter(d => d.stageId === stage.id));
