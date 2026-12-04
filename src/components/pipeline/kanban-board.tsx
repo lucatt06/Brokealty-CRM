@@ -202,13 +202,12 @@ function DealCard({
 // ── KanbanColumn ─────────────────────────────────────────
 function KanbanColumn({
   id, label, color, count, totalLabel, isWon, isLost,
-  collapsed, onCollapse, onAddDeal, children,
+  collapsed, onCollapse, children,
 }: {
   id: string; label: string; color: string;
   count: number; totalLabel: string;
   isWon?: boolean; isLost?: boolean;
   collapsed: boolean; onCollapse: () => void;
-  onAddDeal?: () => void;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -277,14 +276,6 @@ function KanbanColumn({
           </div>
         )}
       </div>
-
-      {!isWon && !isLost && onAddDeal && (
-        <button onClick={onAddDeal}
-          className="mt-2 flex items-center gap-1.5 text-[11px] text-gray-400 hover:text-primary transition-colors px-1 py-1.5 rounded-lg hover:bg-gray-50">
-          <Plus className="h-3.5 w-3.5" />
-          Agregar negocio
-        </button>
-      )}
     </div>
   );
 }
@@ -1070,7 +1061,6 @@ export function KanbanBoard({
                     label={stage.name} color={stage.color}
                     count={stageDeals.length} totalLabel={fmtSum(stageDeals)}
                     collapsed={collapsed} onCollapse={() => toggleCollapse(stage.id)}
-                    onAddDeal={() => { setDefaultStageId(stage.id); setCreateOpen(true); }}
                   >
                     <AnimatePresence>
                       {stageDeals.map(deal => (
