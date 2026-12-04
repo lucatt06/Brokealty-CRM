@@ -2381,7 +2381,7 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
     <div className="w-[300px] shrink-0 overflow-y-auto">
       {sections.map((s) => (
         <CollapsibleSection key={s.key} title={s.title} open={open.has(s.key)} onToggle={() => toggle(s.key)}>
-          <div className={cn("-mx-4 -mb-3", s.key === "activities" && "max-h-[25vh] overflow-y-auto")}>{s.body}</div>
+          <div className={cn("-mx-4 -mb-3", s.key === "activities" && "max-h-[42vh] overflow-y-auto")}>{s.body}</div>
         </CollapsibleSection>
       ))}
     </div>
@@ -2394,16 +2394,15 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
  * así lo programado aparece arriba como "Programada" y baja al pasado cuando llega su fecha.
  */
 export function ActivitiesTab({ activities, tasks = [], appointments = [] }: { activities: Activity[]; tasks?: Task[]; appointments?: Appointment[] }) {
-  const fmt = (d: string) => new Date(d).toLocaleString("es-DO", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const taskItems: Activity[] = tasks
     .filter((t) => t.dueAt && t.status !== "COMPLETADA" && t.status !== "CANCELADA")
-    .map((t) => ({ id: `task-${t.id}`, type: "TASK_CREATED", userId: null, metadata: null, createdAt: t.dueAt as string, description: `${t.title} · Vence ${fmt(t.dueAt as string)}` }));
+    .map((t) => ({ id: `task-${t.id}`, type: "TASK_CREATED", userId: null, metadata: null, createdAt: t.dueAt as string, description: t.title }));
   const apptItems: Activity[] = appointments
     .filter((a) => a.status !== "CANCELADA")
     .map((a) => ({
       id: `appt-${a.id}`, userId: null, metadata: null, createdAt: a.startAt,
       type: a.status === "COMPLETADA" ? "APPOINTMENT_COMPLETED" : "APPOINTMENT_CREATED",
-      description: `${a.title} · ${fmt(a.startAt)}${a.location ? ` · ${a.location}` : ""}`,
+      description: `${a.title}${a.location ? ` · ${a.location}` : ""}`,
     }));
   // Las citas se muestran por su fecha de inicio: se descartan los avisos de "cita creada/completada" del registro.
   const base = activities.filter((a) => a.type !== "APPOINTMENT_CREATED" && a.type !== "APPOINTMENT_COMPLETED");
