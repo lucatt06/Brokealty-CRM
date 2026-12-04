@@ -797,8 +797,10 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
               ))}
             </div>
 
+            {/* Los tres filtros, con la misma distancia entre sí */}
+            <div className="flex flex-1 items-center justify-between gap-1 min-w-0 ml-2">
             {/* Stage dropdown — multi-select */}
-            <div className="pb-2 ml-1.5">
+            <div className="pb-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn(
@@ -887,7 +889,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
             </div>
 
             {/* Campaign dropdown — multi-select */}
-            <div className="pb-2 ml-1.5">
+            <div className="pb-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button data-testid="campaign-filter" className={cn(
@@ -949,7 +951,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
             </div>
 
             {/* Channel dropdown — multi-select */}
-            <div className="ml-auto pb-2">
+            <div className="pb-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn(
@@ -1013,6 +1015,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
+            </div>
             </div>
           </div>
         </div>

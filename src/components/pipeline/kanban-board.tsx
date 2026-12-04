@@ -32,7 +32,7 @@ import { ConversacionesClient, type Conversation, type PropertyOption } from "@/
 // ── Types ────────────────────────────────────────────────
 type Stage = { id: string; name: string; color: string; order: number; probability: number };
 type DealActivity = { id: string; type: string; description: string; createdAt: string };
-type DealLead = { id: string; firstName: string; lastName: string | null; phone: string; activities: DealActivity[] };
+type DealLead = { id: string; firstName: string; lastName: string | null; phone: string; activities: DealActivity[]; campaigns?: { id: string; name: string }[] };
 type DealProperty = { id: string; title: string };
 type DealUser = { id: string; name: string };
 type Deal = {
@@ -804,6 +804,7 @@ export function KanbanBoard({
   // Filters
   const [search, setSearch] = useState("");
   const [filterStage, setFilterStage] = useState("");
+  const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [filterAssignee, setFilterAssignee] = useState("");
   const [filterMinValue, setFilterMinValue] = useState("");
   const [filterMaxValue, setFilterMaxValue] = useState("");
@@ -881,6 +882,13 @@ export function KanbanBoard({
   const wonDeals = deals.filter(d => d.status === "WON");
   const lostDeals = deals.filter(d => d.status === "LOST");
 
+  // Campañas enviadas a los contactos de los negocios del tablero.
+  const campaignOptions = (() => {
+    const m = new Map<string, string>();
+    for (const d of deals) for (const k of d.lead.campaigns ?? []) m.set(k.id, k.name);
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  })();
+
   const activeFiltersCount = [search, filterStage, filterAssignee, filterMinValue, filterMaxValue].filter(Boolean).length;
 
   function filterAndSort(list: Deal[]) {
@@ -889,6 +897,7 @@ export function KanbanBoard({
       `${d.lead.firstName} ${d.lead.lastName ?? ""} ${d.property?.title ?? ""}`.toLowerCase().includes(search.toLowerCase())
     );
     if (filterStage) r = r.filter(d => d.stageId === filterStage);
+    if (campaignFilter.size > 0) r = r.filter(d => (d.lead.campaigns ?? []).some(k => campaignFilter.has(k.id)));
     if (filterAssignee === "__unassigned__") r = r.filter(d => !d.assignedToId);
     else if (filterAssignee) r = r.filter(d => d.assignedToId === filterAssignee);
     if (filterMinValue) r = r.filter(d => (d.value ?? 0) >= parseFloat(filterMinValue));
@@ -971,6 +980,45 @@ export function KanbanBoard({
               <DropdownMenuItem onClick={() => setSortBy("fecha")} className="text-xs">Por fecha</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSortBy("valor")} className="text-xs">Por valor</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSortBy("dias")} className="text-xs">Más tiempo en etapa</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Campaña */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button data-testid="deal-campaign-filter" className={cn(
+                "flex items-center gap-1.5 text-[12px] border rounded-lg px-3 py-1.5 transition-colors whitespace-nowrap",
+                campaignFilter.size > 0 ? "border-primary bg-primary/5 text-primary" : "border-gray-200 text-gray-500 hover:bg-gray-50")}>
+                {campaignFilter.size === 0 ? "Campaña"
+                  : campaignFilter.size === 1 ? <span className="max-w-[110px] truncate">{campaignOptions.find(k => campaignFilter.has(k.id))?.name ?? "Campaña"}</span>
+                  : `${campaignFilter.size} campañas`}
+                <ChevronDown className="h-3 w-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 max-h-72 overflow-y-auto">
+              <DropdownMenuItem onSelect={e => { e.preventDefault(); setCampaignFilter(new Set()); }}
+                className={cn("text-xs", campaignFilter.size === 0 && "font-semibold text-primary")}>
+                Todas las campañas
+              </DropdownMenuItem>
+              {campaignOptions.length === 0 && (
+                <p className="px-2 py-2 text-[11px] text-gray-400">Aún no has enviado campañas a tus contactos.</p>
+              )}
+              {campaignOptions.map(k => {
+                const active = campaignFilter.has(k.id);
+                return (
+                  <DropdownMenuItem key={k.id} className="text-xs gap-2"
+                    onSelect={e => {
+                      e.preventDefault();
+                      setCampaignFilter(prev => { const n = new Set(prev); if (n.has(k.id)) n.delete(k.id); else n.add(k.id); return n; });
+                    }}>
+                    <span className={cn("flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0",
+                      active ? "bg-primary border-primary" : "border-gray-300")}>
+                      {active && <span className="h-1.5 w-1.5 rounded-sm bg-white" />}
+                    </span>
+                    <span className="truncate">{k.name}</span>
+                  </DropdownMenuItem>
+                );
+              })}
             </DropdownMenuContent>
           </DropdownMenu>
 

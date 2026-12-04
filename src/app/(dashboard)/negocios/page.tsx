@@ -20,6 +20,8 @@ export default async function NegociosPage({ searchParams }: { searchParams?: { 
             lead: {
               select: {
                 id: true, firstName: true, lastName: true, phone: true,
+                // Campañas que recibió este contacto (filtro "Campaña" del tablero).
+                campaignRecipients: { where: { status: "SENT" }, select: { campaign: { select: { id: true, name: true } } } },
                 activities: {
                   select: { id: true, type: true, description: true, createdAt: true },
                   orderBy: { createdAt: "desc" },
@@ -71,6 +73,7 @@ export default async function NegociosPage({ searchParams }: { searchParams?: { 
       expectedCloseAt: d.expectedCloseAt?.toISOString() ?? null,
       lead: {
         ...d.lead,
+        campaigns: d.lead.campaignRecipients.map((r) => r.campaign),
         activities: d.lead.activities.map((a) => ({
           ...a,
           createdAt: a.createdAt.toISOString(),
