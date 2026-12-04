@@ -31,6 +31,11 @@ export const conversationInclude = {
         select: { id: true, title: true, notes: true, type: true, status: true, startAt: true, endAt: true, location: true, createdAt: true },
         orderBy: { startAt: "desc" },
       },
+      // Campañas que este contacto recibió (para el filtro "Campaña" de la bandeja).
+      campaignRecipients: {
+        where: { status: "SENT" },
+        select: { campaign: { select: { id: true, name: true } } },
+      },
     },
   },
   messages: { orderBy: { sentAt: "asc" } },
@@ -47,6 +52,7 @@ export function serializeConversations(conversations: ConversationRow[]) {
     messages: c.messages.map((m) => ({ ...m, sentAt: m.sentAt.toISOString(), reactions: (m.reactions ?? null) as Record<string, string> | null, editedAt: m.editedAt?.toISOString() ?? null, deletedAt: m.deletedAt?.toISOString() ?? null })),
     lead: c.lead ? {
       ...c.lead,
+      campaigns: c.lead.campaignRecipients.map((r) => r.campaign),
       activities: c.lead.activities.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
       deals: c.lead.deals.map((d) => ({
         ...d,

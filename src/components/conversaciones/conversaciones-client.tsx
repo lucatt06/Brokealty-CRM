@@ -94,6 +94,8 @@ export type Lead = {
   deals: Deal[];
   tasks: Task[];
   appointments: Appointment[];
+  /** Campañas enviadas a este contacto. */
+  campaigns?: { id: string; name: string }[];
 };
 export type Conversation = {
   id: string; channel: string; status: string;
@@ -385,6 +387,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   const [tab, setTab]                 = useState<TabKey>("all");
   const [channelFilter, setChannelFilter] = useState<Set<string>>(new Set());
   const [stageFilter, setStageFilter] = useState<Set<string>>(new Set());
+  const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [search, setSearch]           = useState("");
   const [starred, setStarred]         = useState<Set<string>>(new Set());
   const [checked, setChecked]         = useState<Set<string>>(new Set());
@@ -673,6 +676,12 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   }, []);
 
   const channels = useMemo(() => Array.from(new Set(conversations.map((c) => c.channel))), [conversations]);
+  // Campañas que aparecen en alguna conversación (para el filtro "Campaña").
+  const campaignOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of conversations) for (const k of c.lead?.campaigns ?? []) m.set(k.id, k.name);
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [conversations]);
 
   // Una conversación tiene no-leídos si tiene algún mensaje INBOUND sin leer que no hayamos
   // marcado ya en esta sesión (a nivel de MENSAJE: así un mensaje nuevo que llegue después
@@ -686,6 +695,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
       if (tab === "unread"  && !hasUnread)          return false;
       if (tab === "starred" && !starred.has(c.id))  return false;
       if (channelFilter.size > 0 && !channelFilter.has(c.channel)) return false;
+      if (campaignFilter.size > 0 && !(c.lead?.campaigns ?? []).some((k) => campaignFilter.has(k.id))) return false;
       if (stageFilter.size > 0) {
         // El movimiento real de etapa vive en Deal.stageId, no en Lead.stage (que se fija
         // una sola vez al crear el lead y nunca se actualiza — ver deals.ts:updateDealStage).
@@ -705,7 +715,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
       return true;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversations, tab, starred, channelFilter, stageFilter, search, readIds]);
+  }, [conversations, tab, starred, channelFilter, stageFilter, campaignFilter, search, readIds]);
 
   const unreadCount = useMemo(() =>
     conversations.filter((c) => c.messages.some((m) => !m.isRead && m.direction === "INBOUND")).length,
@@ -745,7 +755,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
 
       {/* ── Panel 1: Lista ───────────────────────── */}
       {!embedded && (
-      <div className="w-[300px] shrink-0 border-r border-border bg-white flex flex-col">
+      <div className="w-[364px] shrink-0 border-r border-border bg-white flex flex-col">
 
         {/* Search + sort */}
         <div className="px-3 pt-3 pb-2 space-y-2">
@@ -772,7 +782,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
               {TABS.map((t) => (
                 <button key={t.key} onClick={() => setTab(t.key)}
                   className={cn(
-                    "flex items-center gap-1 pb-2 mr-4 transition-colors border-b-2 -mb-px",
+                    "flex items-center gap-1 pb-2 mr-3 transition-colors border-b-2 -mb-px",
                     tab === t.key
                       ? "border-primary text-primary font-semibold"
                       : "border-transparent text-muted-foreground hover:text-foreground"
@@ -788,11 +798,11 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
             </div>
 
             {/* Stage dropdown — multi-select */}
-            <div className="pb-2 ml-4">
+            <div className="pb-2 ml-1.5">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn(
-                    "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium border transition-colors",
+                    "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium border transition-colors",
                     stageFilter.size > 0
                       ? "border-primary bg-primary/5 text-primary"
                       : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
@@ -876,12 +886,74 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
               </DropdownMenu>
             </div>
 
+            {/* Campaign dropdown — multi-select */}
+            <div className="pb-2 ml-1.5">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button data-testid="campaign-filter" className={cn(
+                    "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium border transition-colors",
+                    campaignFilter.size > 0
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
+                  )}>
+                    {campaignFilter.size === 0
+                      ? "Campaña"
+                      : campaignFilter.size === 1
+                        ? <span className="max-w-[80px] truncate">{campaignOptions.find((k) => campaignFilter.has(k.id))?.name ?? "Campaña"}</span>
+                        : `${campaignFilter.size} campañas`}
+                    <ChevronDown className="h-3 w-3" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 max-h-72 overflow-y-auto">
+                  <DropdownMenuItem
+                    onSelect={(e) => { e.preventDefault(); setCampaignFilter(new Set()); }}
+                    className={cn("text-xs gap-2", campaignFilter.size === 0 && "font-semibold text-primary")}
+                  >
+                    <span className={cn(
+                      "flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0",
+                      campaignFilter.size === 0 ? "bg-primary border-primary" : "border-border"
+                    )}>
+                      {campaignFilter.size === 0 && <span className="h-1.5 w-1.5 rounded-sm bg-white" />}
+                    </span>
+                    Todas las campañas
+                  </DropdownMenuItem>
+                  {campaignOptions.length === 0 && (
+                    <p className="px-2 py-2 text-[11px] text-muted-foreground">Aún no has enviado campañas a tus contactos.</p>
+                  )}
+                  {campaignOptions.map((k) => {
+                    const active = campaignFilter.has(k.id);
+                    return (
+                      <DropdownMenuItem key={k.id}
+                        onSelect={(e) => {
+                          e.preventDefault();
+                          setCampaignFilter((prev) => {
+                            const n = new Set(prev);
+                            if (n.has(k.id)) n.delete(k.id); else n.add(k.id);
+                            return n;
+                          });
+                        }}
+                        className="text-xs gap-2"
+                      >
+                        <span className={cn(
+                          "flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0",
+                          active ? "bg-primary border-primary" : "border-border"
+                        )}>
+                          {active && <span className="h-1.5 w-1.5 rounded-sm bg-white" />}
+                        </span>
+                        <span className="truncate">{k.name}</span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
             {/* Channel dropdown — multi-select */}
             <div className="ml-auto pb-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn(
-                    "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium border transition-colors",
+                    "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium border transition-colors",
                     channelFilter.size > 0
                       ? "border-primary bg-primary/5 text-primary"
                       : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
