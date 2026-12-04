@@ -128,13 +128,13 @@ export function AccountMenu({ user, roleLabel, workspace, allWorkspaces, isSuper
               )}
 
               <div className="px-1">
-                <Link href="/configuracion?tab=perfil" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link role="menuitem" href="/configuracion?tab=perfil" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
                   <UserCircle className="h-4 w-4" /> Mi perfil
                 </Link>
-                <Link href="/bro" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
+                <Link role="menuitem" href="/bro" onClick={close} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-gray-700 hover:bg-gray-50 rounded-md">
                   <LifeBuoy className="h-4 w-4" /> Ayuda (pregúntale a Bro)
                 </Link>
-                <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-red-600 hover:bg-red-50 rounded-md">
+                <button role="menuitem" onClick={() => void logout()} className="w-full flex items-center gap-2 px-2 py-1.5 text-[12.5px] text-red-600 hover:bg-red-50 rounded-md">
                   <LogOut className="h-4 w-4" /> Cerrar sesión
                 </button>
               </div>
