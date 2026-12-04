@@ -2381,7 +2381,7 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
     <div className="w-[300px] shrink-0 overflow-y-auto">
       {sections.map((s) => (
         <CollapsibleSection key={s.key} title={s.title} open={open.has(s.key)} onToggle={() => toggle(s.key)}>
-          <div className={cn("-mx-4 -mb-3", s.key === "activities" && "max-h-[42vh] overflow-y-auto")}>{s.body}</div>
+          <div className={cn("-mx-4 -mb-3", s.key === "activities" && "max-h-[21vh] overflow-y-auto")}>{s.body}</div>
         </CollapsibleSection>
       ))}
     </div>

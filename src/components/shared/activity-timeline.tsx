@@ -69,7 +69,7 @@ export const ACT_TITLE: Record<string, string> = {
 function ActivityBody({ type, description }: { type: string; description: string }) {
   if (type === "NOTE_ADDED") {
     return (
-      <div className="mt-0.5 bg-amber-50 border border-amber-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 bg-amber-50 border border-amber-200/80 rounded-md px-2.5 py-1.5">
         <p className="text-[12px] text-amber-900 leading-snug whitespace-pre-wrap break-words">
           {description}
         </p>
@@ -79,7 +79,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "APPOINTMENT_CREATED") {
     return (
-      <div className="mt-0.5 bg-purple-50 border border-purple-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 bg-purple-50 border border-purple-200/80 rounded-md px-2.5 py-1.5">
         <p className="text-[12px] text-purple-900 leading-snug break-words">{description}</p>
       </div>
     );
@@ -87,7 +87,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "APPOINTMENT_COMPLETED") {
     return (
-      <div className="mt-0.5 bg-green-50 border border-green-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 bg-green-50 border border-green-200/80 rounded-md px-2.5 py-1.5">
         <p className="text-[12px] text-green-900 leading-snug break-words">{description}</p>
       </div>
     );
@@ -95,7 +95,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "TASK_COMPLETED") {
     return (
-      <div className="mt-0.5 flex items-start gap-2 bg-green-50 border border-green-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 flex items-start gap-2 bg-green-50 border border-green-200/80 rounded-md px-2.5 py-1.5">
         <CheckSquare className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
         <p className="text-[12px] text-green-900 leading-snug break-words">{description}</p>
       </div>
@@ -104,7 +104,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "TASK_CREATED") {
     return (
-      <div className="mt-0.5 flex items-start gap-2 bg-blue-50 border border-blue-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 flex items-start gap-2 bg-blue-50 border border-blue-200/80 rounded-md px-2.5 py-1.5">
         <CheckSquare className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
         <p className="text-[12px] text-blue-900 leading-snug break-words">{description}</p>
       </div>
@@ -113,7 +113,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "CALL_MADE") {
     return (
-      <div className="mt-0.5 bg-blue-50 border border-blue-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 bg-blue-50 border border-blue-200/80 rounded-md px-2.5 py-1.5">
         <p className="text-[12px] text-blue-900 leading-snug break-words">{description}</p>
       </div>
     );
@@ -121,7 +121,7 @@ function ActivityBody({ type, description }: { type: string; description: string
 
   if (type === "AI_ACTION") {
     return (
-      <div className="mt-0.5 bg-violet-50 border border-violet-200/80 rounded-md px-2 py-1">
+      <div className="mt-0.5 bg-violet-50 border border-violet-200/80 rounded-md px-2.5 py-1.5">
         <p className="text-[12px] text-violet-900 leading-snug break-words">{description}</p>
       </div>
     );
@@ -187,8 +187,8 @@ export function ActivityTimeline({
   return (
     <div className="px-3 py-2">
       {groups.map(({ label, items }) => (
-        <div key={label} className="mb-1.5">
-          <p className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-wider mb-1 px-1">
+        <div key={label} className="mb-3">
+          <p className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-wider mb-1.5 px-1">
             {label}
           </p>
           <div className="relative">
@@ -213,7 +213,7 @@ export function ActivityTimeline({
                   >
                     <Icon className={cn("h-2.5 w-2.5", meta.color)} />
                   </div>
-                  <div className="flex-1 pb-1.5 min-w-0">
+                  <div className="flex-1 pb-2.5 min-w-0">
                     <p className="text-[11px] font-semibold text-foreground leading-tight">
                       {ACT_TITLE[act.type] ?? act.type}
                       <span className="ml-1.5 text-[10px] font-normal text-muted-foreground/50">
