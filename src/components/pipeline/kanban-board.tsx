@@ -925,20 +925,14 @@ export function KanbanBoard({
           </Button>
         </div>
 
-        {/* Summary chips + forecast */}
+        {/* Forecast (solo si hay negocios con valor) */}
+        {forecast > 0 && (
         <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <span className="text-[12px] font-medium text-blue-600 bg-blue-50 rounded-full px-2.5 py-1">
-            {openDeals.length} abiertos · {fmtSum(openDeals)}
+          <span className="text-[12px] font-medium text-violet-700 bg-violet-50 rounded-full px-2.5 py-1 flex items-center gap-1">
+            <TrendingUp className="h-3 w-3" /> Forecast · {fmtSum(openDeals, true)}
           </span>
-          <span className="text-[12px] font-medium text-green-700 bg-green-50 rounded-full px-2.5 py-1">
-            {wonDeals.length} ganados · {fmtSum(wonDeals)}
-          </span>
-          {forecast > 0 && (
-            <span className="text-[12px] font-medium text-violet-700 bg-violet-50 rounded-full px-2.5 py-1 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3" /> Forecast · {fmtSum(openDeals, true)}
-            </span>
-          )}
         </div>
+        )}
 
         {/* Search + filters + sort + view toggle */}
         <div className="flex items-center gap-2 pb-3 flex-wrap">
