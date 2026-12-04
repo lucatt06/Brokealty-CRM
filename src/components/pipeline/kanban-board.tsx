@@ -252,7 +252,7 @@ function KanbanColumn({
       <div
         ref={setNodeRef}
         className={cn(
-          "flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl p-2 space-y-2 mb-4 transition-colors duration-150",
+          "kanban-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl p-2 space-y-2 mb-4 transition-colors duration-150",
           isOver
             ? isWon ? "bg-green-50 ring-2 ring-green-300 ring-inset"
               : isLost ? "bg-red-50 ring-2 ring-red-300 ring-inset"
