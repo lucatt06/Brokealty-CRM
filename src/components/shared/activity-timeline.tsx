@@ -18,6 +18,7 @@ export const ACT_META: Record<string, { Icon: React.ElementType; color: string; 
   DEAL_WON:               { Icon: Star,           color: "text-green-600",  bg: "bg-green-50"   },
   DEAL_LOST:              { Icon: X,              color: "text-red-500",    bg: "bg-red-50"     },
   TASK_COMPLETED:         { Icon: CheckSquare,    color: "text-green-600",  bg: "bg-green-50"   },
+  TASK_CREATED:           { Icon: CheckSquare,    color: "text-blue-600",   bg: "bg-blue-50"    },
   NOTE_ADDED:             { Icon: MessageSquare,  color: "text-amber-600",  bg: "bg-amber-50"   },
   AI_ACTION:              { Icon: Bot,            color: "text-violet-600", bg: "bg-violet-50"  },
   MESSAGE_SENT:           { Icon: Send,           color: "text-blue-500",   bg: "bg-blue-50"    },
@@ -41,6 +42,7 @@ export const ACT_TITLE: Record<string, string> = {
   DEAL_WON:              "Negocio ganado",
   DEAL_LOST:             "Negocio perdido",
   TASK_COMPLETED:        "Tarea completada",
+  TASK_CREATED:          "Tarea programada",
   NOTE_ADDED:            "Nota añadida",
   AI_ACTION:             "Acción IA",
   MESSAGE_SENT:          "Mensaje enviado",
@@ -96,6 +98,15 @@ function ActivityBody({ type, description }: { type: string; description: string
       <div className="mt-1.5 flex items-start gap-2 bg-green-50 border border-green-200/80 rounded-lg px-3 py-2.5">
         <CheckSquare className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
         <p className="text-[12px] text-green-900 leading-relaxed break-words">{description}</p>
+      </div>
+    );
+  }
+
+  if (type === "TASK_CREATED") {
+    return (
+      <div className="mt-1.5 flex items-start gap-2 bg-blue-50 border border-blue-200/80 rounded-lg px-3 py-2.5">
+        <CheckSquare className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
+        <p className="text-[12px] text-blue-900 leading-relaxed break-words">{description}</p>
       </div>
     );
   }

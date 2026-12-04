@@ -2368,7 +2368,7 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
   }
 
   const sections: { key: string; title: string; body: React.ReactNode }[] = [
-    { key: "activities", title: `Actividades (${lead.activities.length})`, body: <ActivitiesTab activities={lead.activities} /> },
+    { key: "activities", title: `Actividades (${lead.activities.length + lead.tasks.length})`, body: <ActivitiesTab activities={lead.activities} tasks={lead.tasks} /> },
     { key: "contact", title: "Detalles del contacto", body: <ContactDetails lead={lead} conversation={conversation} showHeader={false} /> },
     { key: "tasks", title: `Tareas (${lead.tasks.length})`, body: <TareasTab tasks={lead.tasks} workspaceId={lead.workspaceId} leadId={lead.id} showHeader={false} /> },
     { key: "notes", title: "Notas", body: <NotasTab notes={lead.activities} workspaceId={lead.workspaceId} leadId={lead.id} /> },
@@ -2388,10 +2388,18 @@ function RightPanel({ lead, conversation }: { lead: Lead; conversation: Conversa
   );
 }
 
-export function ActivitiesTab({ activities }: { activities: Activity[] }) {
+/** Las tareas (próximas acciones) también se listan aquí: se derivan de la tabla de tareas, con su fecha de creación. */
+export function ActivitiesTab({ activities, tasks = [] }: { activities: Activity[]; tasks?: Task[] }) {
+  const taskItems: Activity[] = tasks.map((t) => ({
+    id: `task-${t.id}`, type: "TASK_CREATED", userId: null, metadata: null, createdAt: t.createdAt,
+    description: t.dueAt
+      ? `${t.title} · Vence ${new Date(t.dueAt).toLocaleString("es-DO", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`
+      : t.title,
+  }));
+  const merged = [...activities, ...taskItems].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   return (
     <ActivityTimeline
-      activities={activities}
+      activities={merged}
       emptyIcon={Clock}
       emptyLabel="Sin actividades aún"
     />
