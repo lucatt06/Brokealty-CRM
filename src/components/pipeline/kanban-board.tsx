@@ -214,7 +214,7 @@ function KanbanColumn({
 
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center w-10 shrink-0">
+      <div ref={setNodeRef} className={cn("flex flex-col items-center w-10 shrink-0 rounded-xl transition-colors", isOver && "bg-blue-50 ring-2 ring-primary/25 ring-inset")}>
         <button onClick={onCollapse}
           className="mt-3 mb-2 h-7 w-7 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
           <ChevronLeft className="h-4 w-4 text-gray-400 rotate-180" />
@@ -279,6 +279,9 @@ function KanbanColumn({
     </div>
   );
 }
+
+/** Etapas que arrancan encogidas al abrir Negocios. */
+const DEFAULT_COLLAPSED_STAGES: readonly string[] = ["Reactivación", "Contactado", "No Responde"];
 
 // ── Closed Deal Card ─────────────────────────────────────
 function ClosedDealCard({ deal, onClick, isWon }: { deal: Deal; onClick: () => void; isWon: boolean }) {
@@ -816,7 +819,10 @@ export function KanbanBoard({
   const [quickAction, setQuickAction] = useState<{ deal: Deal; action: ActionType } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [defaultStageId, setDefaultStageId] = useState<string | undefined>();
-  const [collapsedCols, setCollapsedCols] = useState<Set<string>>(new Set());
+  // Al entrar, estas etapas aparecen encogidas (se pueden expandir con la flecha).
+  const [collapsedCols, setCollapsedCols] = useState<Set<string>>(
+    () => new Set(pipeline.stages.filter((st) => DEFAULT_COLLAPSED_STAGES.includes(st.name)).map((st) => st.id)),
+  );
   const [view, setView] = useState<"kanban" | "list">("kanban");
 
   // Filters
