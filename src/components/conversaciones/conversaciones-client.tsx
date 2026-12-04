@@ -356,8 +356,10 @@ type TabKey = "unread" | "all" | "recents" | "starred";
 const NO_STAGE = "__sin_etapa__";
 
 // ══════════════════════════════════════════════════════
-export function ConversacionesClient({ conversations, stages, pipelineId, properties }: {
+export function ConversacionesClient({ conversations, stages, pipelineId, properties, embedded = false, onClose }: {
   conversations: Conversation[]; stages: Stage[]; pipelineId: string | null; properties: PropertyOption[];
+  /** Modo panel lateral (desde Negocios): sin lista de conversaciones y con la conversación del contacto ya abierta. */
+  embedded?: boolean; onClose?: () => void;
 }) {
   const router = useRouter();
   const [locationOpen, setLocationOpen] = useState(false);
@@ -368,7 +370,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
   const { decrement: decrementUnreadBadge } = useUnreadConversationsBadge();
   // Sin auto-selección: al entrar a Conversaciones se ve la lista vacía de chat
   // hasta que la persona elige con cuál conversación quiere entrar.
-  const [selected, setSelected]       = useState<Conversation | null>(null);
+  const [selected, setSelected]       = useState<Conversation | null>(embedded ? (conversations[0] ?? null) : null);
   const [aiToggleBusy, setAiToggleBusy]   = useState(false);
   // Guarda IDs de MENSAJES (no de conversaciones) ya marcados como leídos en esta sesión,
   // para no esperar el round-trip al servidor. Debe ser a nivel de mensaje: si fuera a nivel
@@ -742,6 +744,7 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
     <div className="flex flex-1 overflow-hidden h-full">
 
       {/* ── Panel 1: Lista ───────────────────────── */}
+      {!embedded && (
       <div className="w-[300px] shrink-0 border-r border-border bg-white flex flex-col">
 
         {/* Search + sort */}
@@ -1062,13 +1065,14 @@ export function ConversacionesClient({ conversations, stages, pipelineId, proper
           )}
         </AnimatePresence>
       </div>
+      )}
 
       {/* ── Panel 2: Chat ────────────────────────── */}
       <div className="flex-1 flex flex-col overflow-hidden bg-[#F5F5F5]">
         {selected ? (
           <>
             <ChatHeader conversation={selected} starred={starred.has(selected.id)}
-              onDeleted={() => setSelected(null)}
+              onDeleted={() => { setSelected(null); if (embedded) onClose?.(); }}
               pipelineId={pipelineId} stages={stages} properties={properties}
               onStar={() => {
                 setStarred((prev) => {

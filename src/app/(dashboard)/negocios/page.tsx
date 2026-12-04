@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getActiveWorkspace } from "@/lib/auth/active-workspace";
+import { loadConversationProperties, loadLeadConversations } from "@/lib/conversations/payload";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 
-export default async function NegociosPage() {
+export default async function NegociosPage({ searchParams }: { searchParams?: { lead?: string } }) {
   const ctx = await getActiveWorkspace();
   if (!ctx) redirect("/sin-acceso");
   const workspaceId = ctx.workspace.id;
@@ -80,6 +81,16 @@ export default async function NegociosPage() {
 
   const users = workspaceUsers.map((wu) => wu.user);
 
+  // Panel lateral del contacto (?lead=ID): chat + detalle, igual que en Conversaciones. Se recarga con router.refresh().
+  const drawerLeadId = typeof searchParams?.lead === "string" ? searchParams.lead : null;
+  const drawerData = drawerLeadId
+    ? {
+        leadId: drawerLeadId,
+        conversations: await loadLeadConversations(workspaceId, drawerLeadId),
+        properties: await loadConversationProperties(workspaceId),
+      }
+    : null;
+
   return (
     <KanbanBoard
       pipeline={serialized}
@@ -87,6 +98,7 @@ export default async function NegociosPage() {
       leads={leads}
       properties={properties}
       users={users}
+      drawerData={drawerData}
     />
   );
 }

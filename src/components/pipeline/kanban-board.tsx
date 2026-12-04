@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   DndContext, DragStartEvent, DragOverlay, CollisionDetection, pointerWithin, rectIntersection,
@@ -12,7 +12,7 @@ import {
   CheckSquare, Calendar, ChevronLeft, ChevronDown, ThumbsUp, ThumbsDown,
   Search, SlidersHorizontal, Filter,
   CheckCircle, XCircle, TrendingUp, LayoutList, LayoutGrid,
-  UserCircle2, Clock,
+  UserCircle2, Clock, DollarSign,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -27,6 +27,7 @@ import {
 import { QuickActionPanel, type ActionType } from "./quick-action-panel";
 import { ActivityTimeline } from "@/components/shared/activity-timeline";
 import { unwrap } from "@/lib/action-result";
+import { ConversacionesClient, type Conversation, type PropertyOption } from "@/components/conversaciones/conversaciones-client";
 
 // ── Types ────────────────────────────────────────────────
 type Stage = { id: string; name: string; color: string; order: number; probability: number };
@@ -776,12 +777,18 @@ function DealDetailSheet({
 
 // ── KanbanBoard ───────────────────────────────────────────
 export function KanbanBoard({
-  pipeline, workspaceId, leads, properties, users,
+  pipeline, workspaceId, leads, properties, users, drawerData,
 }: {
   pipeline: Pipeline; workspaceId: string;
   leads: Lead[]; properties: Property[]; users: WorkspaceUser[];
+  drawerData: { leadId: string; conversations: Conversation[]; properties: PropertyOption[] } | null;
 }) {
   const router = useRouter();
+  // Panel lateral con la vista del contacto (la misma de Conversaciones). El lead abierto vive en la URL (?lead=)
+  // para que el servidor cargue su conversación y se mantenga al refrescar.
+  const [drawerLeadId, setDrawerLeadId] = useState<string | null>(drawerData?.leadId ?? null);
+  const drawerReady = !!drawerLeadId && drawerData?.leadId === drawerLeadId;
+  const drawerConversations = drawerReady ? drawerData.conversations : [];
   const [deals, setDeals] = useState<Deal[]>(pipeline.deals);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
@@ -804,6 +811,31 @@ export function KanbanBoard({
   const [sortBy, setSortBy] = useState<"fecha" | "valor" | "dias">("fecha");
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  function openDeal(deal: Deal) {
+    setDrawerLeadId(deal.lead.id);
+    router.replace(`/negocios?lead=${deal.lead.id}`, { scroll: false });
+  }
+  function closeDrawer() {
+    setDrawerLeadId(null);
+    router.replace("/negocios", { scroll: false });
+  }
+  // Un lead sin conversación no tiene vista de chat: se abre el detalle clásico del negocio.
+  useEffect(() => {
+    if (!drawerReady || drawerConversations.length > 0) return;
+    const deal = pipeline.deals.find((d) => d.lead.id === drawerLeadId);
+    setDrawerLeadId(null);
+    router.replace("/negocios", { scroll: false });
+    if (deal) setSelectedDeal(deal);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerReady, drawerConversations.length]);
+  useEffect(() => {
+    if (!drawerLeadId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeDrawer(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerLeadId]);
 
   function toggleCollapse(id: string) {
     setCollapsedCols(prev => {
@@ -1020,7 +1052,7 @@ export function KanbanBoard({
           <DealListView
             deals={filterAndSort([...openDeals, ...wonDeals, ...lostDeals])}
             stages={pipeline.stages}
-            onDealClick={d => setSelectedDeal(d)}
+            onDealClick={d => openDeal(d)}
           />
         </div>
       ) : (
@@ -1042,7 +1074,7 @@ export function KanbanBoard({
                         <motion.div key={deal.id}
                           initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
                           transition={{ duration: 0.14 }}>
-                          <DealCard deal={deal} onClick={() => setSelectedDeal(deal)}
+                          <DealCard deal={deal} onClick={() => openDeal(deal)}
                             onAction={action => setQuickAction({ deal, action })} />
                         </motion.div>
                       ))}
@@ -1062,7 +1094,7 @@ export function KanbanBoard({
                 <AnimatePresence>
                   {filterAndSort(wonDeals).map(deal => (
                     <motion.div key={deal.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <ClosedDealCard deal={deal} onClick={() => setSelectedDeal(deal)} isWon />
+                      <ClosedDealCard deal={deal} onClick={() => openDeal(deal)} isWon />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -1077,7 +1109,7 @@ export function KanbanBoard({
                 <AnimatePresence>
                   {filterAndSort(lostDeals).map(deal => (
                     <motion.div key={deal.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <ClosedDealCard deal={deal} onClick={() => setSelectedDeal(deal)} isWon={false} />
+                      <ClosedDealCard deal={deal} onClick={() => openDeal(deal)} isWon={false} />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -1103,6 +1135,35 @@ export function KanbanBoard({
         workspaceId={workspaceId} pipelineId={pipeline.id}
         defaultStageId={defaultStageId}
       />
+      <AnimatePresence>
+        {drawerLeadId && (
+          <div className="fixed inset-0 z-50" role="dialog" aria-label="Contacto">
+            <motion.div className="absolute inset-0 bg-black/40" onClick={closeDrawer}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+            <motion.div
+              className="absolute right-0 top-0 h-full w-[min(1180px,94vw)] bg-white shadow-2xl border-l border-gray-200 flex"
+              initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "tween", duration: 0.22 }}>
+              <button onClick={closeDrawer} title="Cerrar (Esc)" aria-label="Cerrar"
+                className="absolute -left-11 top-4 h-8 w-8 rounded-full bg-white shadow-md flex items-center justify-center text-gray-500 hover:text-gray-900">
+                <X className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => { const d = pipeline.deals.find((x) => x.lead.id === drawerLeadId); if (d) setSelectedDeal(d); }}
+                title="Detalles del negocio (valor, fecha de cierre, asignado)" aria-label="Detalles del negocio"
+                className="absolute -left-11 top-14 h-8 w-8 rounded-full bg-white shadow-md flex items-center justify-center text-gray-500 hover:text-primary">
+                <DollarSign className="h-4 w-4" />
+              </button>
+              {drawerReady && drawerConversations.length > 0 ? (
+                <ConversacionesClient embedded onClose={closeDrawer}
+                  conversations={drawerConversations} stages={pipeline.stages} pipelineId={pipeline.id}
+                  properties={drawerData.properties} />
+              ) : (
+                <div className="flex-1 flex items-center justify-center text-sm text-gray-400">Cargando…</div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
       <DealDetailSheet
         deal={selectedDeal}
         stages={pipeline.stages}
