@@ -12,7 +12,7 @@ import {
   CheckSquare, Calendar, ChevronLeft, ChevronDown, ThumbsUp, ThumbsDown,
   Search, SlidersHorizontal, Filter,
   CheckCircle, XCircle, TrendingUp, LayoutList, LayoutGrid,
-  UserCircle2, Clock, DollarSign,
+  UserCircle2, Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -1146,12 +1146,6 @@ export function KanbanBoard({
               <button onClick={closeDrawer} title="Cerrar (Esc)" aria-label="Cerrar"
                 className="absolute -left-11 top-4 h-8 w-8 rounded-full bg-white shadow-md flex items-center justify-center text-gray-500 hover:text-gray-900">
                 <X className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => { const d = pipeline.deals.find((x) => x.lead.id === drawerLeadId); if (d) setSelectedDeal(d); }}
-                title="Detalles del negocio (valor, fecha de cierre, asignado)" aria-label="Detalles del negocio"
-                className="absolute -left-11 top-14 h-8 w-8 rounded-full bg-white shadow-md flex items-center justify-center text-gray-500 hover:text-primary">
-                <DollarSign className="h-4 w-4" />
               </button>
               {drawerReady && drawerConversations.length > 0 ? (
                 <ConversacionesClient embedded onClose={closeDrawer}
