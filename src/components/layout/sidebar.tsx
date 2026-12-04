@@ -16,8 +16,6 @@ import {
   Zap,
   Plug,
   Settings,
-  Search,
-  Command,
   ShieldCheck,
   DollarSign,
   Globe,
@@ -78,7 +76,7 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
 }) {
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
-  // Ctrl+K / ⌘K abre el buscador desde cualquier página.
+  // El botón "Buscar" ya no está en la barra; el buscador sigue disponible con Ctrl+K / ⌘K.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen((v) => !v); }
@@ -103,22 +101,8 @@ export function Sidebar({ badges, currentUser, workspace, allWorkspaces, isSuper
         </Link>
       </div>
 
-      {/* Search */}
-      <div className="px-3 py-2">
-        <button
-          onClick={() => setSearchOpen(true)}
-          className="flex w-full items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted transition-colors"
-        >
-          <Search className="h-3 w-3" />
-          <span className="flex-1 text-left">Buscar...</span>
-          <kbd className="flex items-center gap-0.5 rounded bg-background px-1 py-0.5 text-[10px] border border-border">
-            <Command className="h-2.5 w-2.5" />K
-          </kbd>
-        </button>
-      </div>
-
       {/* Nav items */}
-      <nav className="flex-1 overflow-y-auto px-2 py-1">
+      <nav className="flex-1 overflow-y-auto px-2 py-2">
         <ul className="space-y-0.5">
           <NavItem item={{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }} pathname={pathname} />
           <NavItem item={{ label: "Habla con Bro", href: "/bro", icon: Sparkles }} pathname={pathname} />
