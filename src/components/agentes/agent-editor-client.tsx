@@ -287,7 +287,7 @@ function KnowledgeBaseModal({ workspaceId, knowledgeBases, assignedIds, onClose,
     setCreating(true);
     const ok = await attempt(async () => {
       const kb = unwrap(await createKnowledgeBase(workspaceId, `Base de conocimiento ${knowledgeBases.length + 1}`));
-      router.push(`/agentes/knowledge-base/${kb.id}`);
+      router.push(`/base-de-conocimiento/${kb.id}`);
     }, "No se pudo crear la base de conocimiento.");
     if (!ok) setCreating(false);
   }
@@ -317,7 +317,7 @@ function KnowledgeBaseModal({ workspaceId, knowledgeBases, assignedIds, onClose,
                     <p className="text-[12.5px] font-semibold text-gray-800 truncate">{kb.name}</p>
                     <p className="text-[11px] text-gray-400">{kb.itemsCount} fuente{kb.itemsCount !== 1 ? "s" : ""}</p>
                   </div>
-                  <button onClick={() => router.push(`/agentes/knowledge-base/${kb.id}`)} className="text-[11.5px] text-primary font-medium hover:underline shrink-0">Editar</button>
+                  <button onClick={() => router.push(`/base-de-conocimiento/${kb.id}`)} className="text-[11.5px] text-primary font-medium hover:underline shrink-0">Editar</button>
                   <button onClick={() => handleToggle(kb.id)} disabled={busyId === kb.id}
                     className={cn("text-[11.5px] font-medium px-3 py-1.5 rounded-lg border shrink-0",
                       attached ? "border-primary bg-primary text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50")}>

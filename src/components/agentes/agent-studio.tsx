@@ -204,7 +204,7 @@ function Configurator({ onChanged }: { onChanged: () => void }) {
   }
 
   return (
-    <Card className="flex flex-col h-[520px]">
+    <Card className="flex flex-col h-full min-h-[420px]">
       <div className="px-5 pt-4 pb-3 border-b border-gray-100 flex items-center gap-2.5">
         <span className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Sparkles className="h-4 w-4" /></span>
         <div>
@@ -258,7 +258,7 @@ function Tester() {
   }
 
   return (
-    <Card className="flex flex-col h-[520px]">
+    <Card className="flex flex-col h-full min-h-[420px]">
       <div className="px-5 pt-4 pb-3 border-b border-gray-100">
         <div className="flex items-center justify-between">
           <h3 className="text-[14px] font-semibold text-gray-900">Pruébalo</h3>
@@ -544,99 +544,108 @@ function Section({ title, subtitle, defaultOpen = false, children }: { title: st
   );
 }
 
-// ── Pantalla principal ────────────────────────────────────
-export function AgentStudio({ agent, advisors, advisorExample }: { agent: StudioAgent; advisors: StudioAdvisor[]; advisorExample: string | null }) {
+// ── Pestaña "Agente": estado, configurador y probador ─────
+export function AgentStudio({ agent, advisorExample }: { agent: StudioAgent; advisorExample: string | null }) {
   const router = useRouter();
   const refresh = () => router.refresh();
-  // Los formularios guardan su texto en local; solo se reinician cuando el cambio vino del chat o de "Deshacer".
-  const [syncKey, setSyncKey] = useState(0);
-  const refreshAndSync = () => { setSyncKey((k) => k + 1); router.refresh(); };
   const { run, busy, error } = useChange(refresh);
   const profile = resolveProfile(agent.profile);
   const [undoing, setUndoing] = useState(false);
 
   async function undoLast() {
     setUndoing(true);
-    try { unwrap(await undoAgentChange()); refreshAndSync(); } finally { setUndoing(false); }
+    try { unwrap(await undoAgentChange()); refresh(); } finally { setUndoing(false); }
   }
 
   const statusIdx = STATUS_OPTIONS.findIndex((s) => s.value === agent.status);
 
   return (
-    <div className="p-6 space-y-5">
-      {/* Estado del agente */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div className="flex items-center gap-3.5">
-            <span className="h-11 w-11 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[17px] font-bold">
-              {profile.agentName.slice(0, 1).toUpperCase()}
-            </span>
-            <div>
-              <h2 className="text-[17px] font-bold text-gray-900">{profile.agentName}</h2>
-              <p className="text-[12.5px] text-gray-500 max-w-[520px]">
-                Un solo agente para WhatsApp, redes y llamadas. Siempre sabe quién es el asesor de cada contacto{advisorExample ? ` (por ejemplo, ${advisorExample})` : ""} y recuerda lo que hablaron por cualquier canal.
-              </p>
+    <div className="p-6 space-y-3">
+      <div className="grid lg:grid-cols-[1fr_420px] gap-5 lg:h-[calc(100vh-215px)] lg:min-h-[640px]">
+        {/* Columna izquierda: estado + configurador */}
+        <div className="flex flex-col gap-5 min-h-0">
+          <Card className="p-5 shrink-0">
+            <div className="flex flex-wrap items-start justify-between gap-5">
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <span className="h-11 w-11 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[17px] font-bold">
+                  {profile.agentName.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[17px] font-bold text-gray-900">{profile.agentName}</h2>
+                  <p className="text-[12.5px] text-gray-500 max-w-[520px]">
+                    Un solo agente para WhatsApp, redes y llamadas. Siempre sabe quién es el asesor de cada contacto{advisorExample ? ` (por ejemplo, ${advisorExample})` : ""} y recuerda lo que hablaron por cualquier canal.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 items-end shrink-0">
+                <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
+                  {STATUS_OPTIONS.map((s) => (
+                    <button key={s.value} disabled={busy} onClick={() => run({ kind: "status", value: s.value })}
+                      className={cn("flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap",
+                        agent.status === s.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
+                      <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11.5px] text-gray-500">{STATUS_OPTIONS[statusIdx]?.hint}</p>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-1.5 items-end">
-            <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
-              {STATUS_OPTIONS.map((s) => (
-                <button key={s.value} disabled={busy} onClick={() => run({ kind: "status", value: s.value })}
-                  className={cn("flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors",
-                    agent.status === s.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
-                  <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
-                </button>
-              ))}
+            <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-semibold text-gray-700 mr-1">Atiende por</span>
+              {CHANNEL_OPTIONS.map((c) => {
+                const on = agent.channels.includes(c.value);
+                return (
+                  <button key={c.value} disabled={busy}
+                    onClick={() => run({ kind: "channels", value: (on ? agent.channels.filter((x) => x !== c.value) : [...agent.channels, c.value]) as never })}
+                    className={cn("flex items-center gap-1 text-[12px] px-3 py-1 rounded-full border transition-colors",
+                      on ? "bg-primary/10 border-primary/30 text-primary font-medium" : "bg-white border-gray-200 text-gray-500 hover:border-gray-300")}>
+                    {on && <Check className="h-3 w-3" />} {c.label}
+                  </button>
+                );
+              })}
+              <span className="flex items-center gap-1 text-[11.5px] text-gray-400 ml-2"><Phone className="h-3 w-3" /> Llamadas: próximamente</span>
             </div>
-            <p className="text-[11.5px] text-gray-500">{STATUS_OPTIONS[statusIdx]?.hint}</p>
+            {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+            {agent.status === "OFF" && (
+              <div className="mt-3 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[12px] text-amber-800">
+                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" /> El agente está apagado: no responde ningún mensaje. Pruébalo a la derecha y, cuando estés conforme, elige “Responde solo”.
+              </div>
+            )}
+          </Card>
+          <div className="flex-1 min-h-[420px] lg:min-h-0">
+            <Configurator onChanged={refresh} />
           </div>
         </div>
-        <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
-          <span className="text-[12px] font-semibold text-gray-700 mr-1">Atiende por</span>
-          {CHANNEL_OPTIONS.map((c) => {
-            const on = agent.channels.includes(c.value);
-            return (
-              <button key={c.value} disabled={busy}
-                onClick={() => run({ kind: "channels", value: (on ? agent.channels.filter((x) => x !== c.value) : [...agent.channels, c.value]) as never })}
-                className={cn("flex items-center gap-1 text-[12px] px-3 py-1 rounded-full border transition-colors",
-                  on ? "bg-primary/10 border-primary/30 text-primary font-medium" : "bg-white border-gray-200 text-gray-500 hover:border-gray-300")}>
-                {on && <Check className="h-3 w-3" />} {c.label}
-              </button>
-            );
-          })}
-          <span className="flex items-center gap-1 text-[11.5px] text-gray-400 ml-2"><Phone className="h-3 w-3" /> Llamadas: próximamente</span>
-        </div>
-        {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
-        {agent.status === "OFF" && (
-          <div className="mt-3 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[12px] text-amber-800">
-            <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" /> El agente está apagado: no responde ningún mensaje. Pruébalo aquí abajo y, cuando estés conforme, elige “Responde solo”.
-          </div>
-        )}
-      </Card>
 
-      {/* Configurador + probador */}
-      <div className="grid lg:grid-cols-[1fr_420px] gap-5">
-        <Configurator onChanged={refreshAndSync} />
-        <Tester />
+        {/* Columna derecha: probador de arriba a abajo */}
+        <div className="min-h-[520px] lg:min-h-0">
+          <Tester />
+        </div>
       </div>
-      <div className="flex justify-end -mt-2">
+      <div className="flex justify-end">
         <button onClick={undoLast} disabled={undoing} className="flex items-center gap-1 text-[12px] text-gray-500 hover:text-gray-800">
           {undoing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />} Deshacer el último cambio
         </button>
       </div>
+    </div>
+  );
+}
 
-      {/* Ajustes manuales */}
-      <div className="space-y-4">
-        <Section title="Perfil del agente" subtitle="Quién es, qué ofrece y cómo se comporta con tus clientes." defaultOpen>
-          <ProfileForm key={syncKey} agent={agent} onChanged={refresh} />
-        </Section>
-        <Section title="Cómo habla en cada canal" subtitle="El trato, los emojis y las instrucciones propias de WhatsApp, redes y llamadas.">
-          <ChannelCards key={syncKey} agent={agent} onChanged={refresh} />
-        </Section>
-        <Section title="Ajustes" subtitle="Seguimientos, horarios y lo que el agente puede entender.">
-          <SettingsPanel agent={agent} advisors={advisors} onChanged={refresh} />
-        </Section>
-      </div>
+// ── Pestaña "Configuración": perfil, canales y ajustes ────
+export function AgentSettings({ agent, advisors }: { agent: StudioAgent; advisors: StudioAdvisor[] }) {
+  const router = useRouter();
+  const refresh = () => router.refresh();
+  return (
+    <div className="p-6 space-y-4">
+      <Section title="Perfil del agente" subtitle="Quién es, qué ofrece y cómo se comporta con tus clientes." defaultOpen>
+        <ProfileForm agent={agent} onChanged={refresh} />
+      </Section>
+      <Section title="Cómo habla en cada canal" subtitle="El trato, los emojis y las instrucciones propias de WhatsApp, redes y llamadas.">
+        <ChannelCards agent={agent} onChanged={refresh} />
+      </Section>
+      <Section title="Ajustes" subtitle="Seguimientos, horarios y lo que el agente puede entender.">
+        <SettingsPanel agent={agent} advisors={advisors} onChanged={refresh} />
+      </Section>
     </div>
   );
 }

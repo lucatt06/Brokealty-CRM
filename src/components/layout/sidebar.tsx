@@ -21,6 +21,7 @@ import {
   Globe,
   Building2,
   Sparkles,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
@@ -49,6 +50,7 @@ function buildNavGroups(badges: { unreadConversaciones: number; pendingTasks: nu
       items: [
         { label: "Catálogo",     href: "/inventario",  icon: Building2 },
         { label: "Página Web",   href: "/pagina-web",  icon: Globe },
+        { label: "Base de conocimiento", href: "/base-de-conocimiento", icon: BookOpen },
       ],
     },
   ];

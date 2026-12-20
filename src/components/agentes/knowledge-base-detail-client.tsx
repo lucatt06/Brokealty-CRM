@@ -237,7 +237,7 @@ export function KnowledgeBaseDetailClient({ kb }: { kb: KnowledgeBaseDetail }) {
       <div className="bg-white border-b border-gray-100 px-6 pt-5 pb-3">
         <div className="flex items-start justify-between">
           <div className="flex items-start gap-2">
-            <button onClick={() => router.push("/agentes?tab=knowledge-base")} className="text-gray-400 hover:text-gray-600 mt-1"><ArrowLeft className="h-4 w-4" /></button>
+            <button onClick={() => router.push("/base-de-conocimiento")} className="text-gray-400 hover:text-gray-600 mt-1"><ArrowLeft className="h-4 w-4" /></button>
             <div>
               <div className="flex items-center gap-2">
                 {editingName ? (

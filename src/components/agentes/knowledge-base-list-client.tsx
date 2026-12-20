@@ -45,7 +45,7 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
     setCreating(true);
     try {
       const kb = unwrap(await createKnowledgeBase(workspaceId, `Base de conocimiento ${bases.length + 1}`));
-      router.push(`/agentes/knowledge-base/${kb.id}`);
+      router.push(`/base-de-conocimiento/${kb.id}`);
     } catch (e) {
       alert(e instanceof Error && e.message ? e.message : "No se pudo crear la base de conocimiento.");
       setCreating(false);
@@ -122,7 +122,7 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
                 </td>
               </tr>
             ) : filtered.map((kb) => (
-              <tr key={kb.id} onClick={() => router.push(`/agentes/knowledge-base/${kb.id}`)}
+              <tr key={kb.id} onClick={() => router.push(`/base-de-conocimiento/${kb.id}`)}
                 className="border-b border-gray-50 hover:bg-gray-50/60 cursor-pointer">
                 <td className="px-4 py-3 font-medium text-primary">{kb.name}</td>
                 <td className="px-3 py-3 text-orange-500 font-semibold">0</td>
@@ -130,7 +130,7 @@ export function KnowledgeBaseListClient({ workspaceId, bases }: { workspaceId: s
                 <td className="px-3 py-3 text-gray-600">{fmtDate(kb.createdAt)}</td>
                 <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-3">
-                    <button onClick={() => router.push(`/agentes/knowledge-base/${kb.id}`)} className="text-gray-400 hover:text-primary"><Pencil className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => router.push(`/base-de-conocimiento/${kb.id}`)} className="text-gray-400 hover:text-primary"><Pencil className="h-3.5 w-3.5" /></button>
                     <button onClick={() => handleDelete(kb.id)} disabled={deletingId === kb.id} className="text-gray-400 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 </td>

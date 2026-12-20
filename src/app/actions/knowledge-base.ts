@@ -73,7 +73,7 @@ async function addKnowledgeItem__impl(knowledgeBaseId: string, data: {
     },
   });
   await prisma.knowledgeBase.update({ where: { id: knowledgeBaseId }, data: { updatedAt: new Date() } });
-  revalidatePath(`/agentes/knowledge-base/${knowledgeBaseId}`);
+  revalidatePath(`/base-de-conocimiento/${knowledgeBaseId}`);
   revalidatePath("/agentes");
   return item;
 }
@@ -82,7 +82,7 @@ async function removeKnowledgeItem__impl(id: string) {
   const ctx = await requireAdminCtx();
   await assertOwns("knowledgeItem", id, ctx.workspace.id);
   const item = await prisma.knowledgeBaseItem.delete({ where: { id } });
-  revalidatePath(`/agentes/knowledge-base/${item.knowledgeBaseId}`);
+  revalidatePath(`/base-de-conocimiento/${item.knowledgeBaseId}`);
   revalidatePath("/agentes");
 }
 
