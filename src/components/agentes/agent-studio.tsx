@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Sparkles, Send, Undo2, Check, RotateCcw, Settings2, MessageCircle, AtSign, Phone, Bot, ChevronDown, Loader2, Info,
+  Sparkles, Send, Undo2, Check, RotateCcw, MessageCircle, AtSign, Phone, Bot, ChevronDown, Loader2, Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -606,9 +605,6 @@ export function AgentStudio({ agent, advisors, advisorExample }: { agent: Studio
             );
           })}
           <span className="flex items-center gap-1 text-[11.5px] text-gray-400 ml-2"><Phone className="h-3 w-3" /> Llamadas: próximamente</span>
-          <Link href={`/agentes/${agent.id}`} className="ml-auto flex items-center gap-1.5 text-[12px] text-gray-500 hover:text-primary">
-            <Settings2 className="h-3.5 w-3.5" /> Modo avanzado
-          </Link>
         </div>
         {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
         {agent.status === "OFF" && (
