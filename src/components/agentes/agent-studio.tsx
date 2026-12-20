@@ -563,7 +563,7 @@ export function AgentStudio({ agent, advisors, advisorExample }: { agent: Studio
   const statusIdx = STATUS_OPTIONS.findIndex((s) => s.value === agent.status);
 
   return (
-    <div className="p-6 space-y-5 max-w-[1280px]">
+    <div className="p-6 space-y-5">
       {/* Estado del agente */}
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-5">
