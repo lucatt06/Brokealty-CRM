@@ -41,10 +41,16 @@ export const bookAppointmentTool: AgentToolDefinition = {
 
     const endAt = new Date(startAt.getTime() + (input.durationMinutes ?? 60) * 60_000);
 
+    // La cita queda a nombre del asesor dueño del contacto (el agente es su asistente).
+    const lead = ctx.leadId
+      ? await prisma.lead.findFirst({ where: { id: ctx.leadId, workspaceId: ctx.workspaceId }, select: { assignedTo: true } })
+      : null;
+
     const appointment = await prisma.appointment.create({
       data: {
         workspaceId: ctx.workspaceId,
         leadId: ctx.leadId,
+        assignedTo: lead?.assignedTo ?? null,
         title: input.title?.trim() || `Cita — ${input.type}`,
         type: input.type as AppointmentType,
         startAt,

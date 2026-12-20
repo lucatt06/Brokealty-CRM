@@ -1,7 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { AI_MODELS } from "@/lib/ai-models";
-import { buildSystemPrompt } from "./prompt";
+import { buildSystemPrompt, buildLayeredPrompt } from "./prompt";
+import { loadContactContext } from "./context";
+import { modeForChannel, resolveProfile, resolveChannelSettings } from "./profile";
+import { refreshLeadSummary } from "./memory";
 import { buildAnthropicTools, executeTool } from "./tool-registry";
 import { buildBehaviorTools, isBehaviorTool, executeBehaviorTool } from "./behavior";
 import { buildFollowupTool, isFollowupTool, executeFollowupTool } from "./followup";
@@ -79,7 +82,11 @@ type AgentPrep =
     };
 
 /** Carga y arma todo lo que runAgentTurn/runAgentFollowup necesitan del agente — system prompt, tools, cliente. */
-async function prepareAgentTurn(agentId: string): Promise<AgentPrep> {
+async function prepareAgentTurn(
+  agentId: string,
+  conv: { id: string; leadId: string | null; channel: string },
+  opts: { reactivation?: boolean } = {}
+): Promise<AgentPrep> {
   const agent = await prisma.aIAgent.findUnique({ where: { id: agentId } });
   if (!agent) return { ok: false, error: "Agente no encontrado." };
   if (agent.status !== "AUTO_PILOT") return { ok: false, error: "El agente no está en modo Auto Pilot." };
@@ -93,27 +100,52 @@ async function prepareAgentTurn(agentId: string): Promise<AgentPrep> {
 
   const [workspace, knowledgeItems, assignedTools] = await Promise.all([
     prisma.workspace.findUnique({ where: { id: agent.workspaceId } }),
-    agent.knowledgeBaseIds.length
-      ? prisma.knowledgeBaseItem.findMany({ where: { knowledgeBaseId: { in: agent.knowledgeBaseIds } } })
-      : Promise.resolve([]),
+    // Agente único: usa TODAS las bases de conocimiento del workspace (no hay que "adjuntarlas" a mano).
+    Object.keys((agent.profile ?? {}) as Record<string, unknown>).length > 0
+      ? prisma.knowledgeBaseItem.findMany({ where: { knowledgeBase: { workspaceId: agent.workspaceId } } })
+      : agent.knowledgeBaseIds.length
+        ? prisma.knowledgeBaseItem.findMany({ where: { knowledgeBaseId: { in: agent.knowledgeBaseIds } } })
+        : Promise.resolve([]),
     agent.assignedToolIds.length
       ? prisma.agentTool.findMany({ where: { id: { in: agent.assignedToolIds } } })
       : Promise.resolve([]),
   ]);
 
   const actionsConfig = (agent.actionsConfig ?? {}) as Record<string, unknown>;
-  const system = buildSystemPrompt(
-    {
-      personality: agent.personality,
-      goal: agent.goal,
-      additionalInfo: agent.additionalInfo,
-      businessName: agent.businessName,
-      actions: agent.actions,
-      actionsConfig,
-    },
-    workspace?.name ?? "",
-    knowledgeItems
-  );
+  const promptAgent = {
+    personality: agent.personality,
+    goal: agent.goal,
+    additionalInfo: agent.additionalInfo,
+    businessName: agent.businessName,
+    actions: agent.actions,
+    actionsConfig,
+  };
+  // Agente único guiado: si tiene perfil guardado, usa el prompt por capas (canal + asesor + memoria).
+  // Los agentes antiguos (sin perfil) siguen con el prompt libre de siempre.
+  const rawProfile = (agent.profile ?? {}) as Record<string, unknown>;
+  let system: string;
+  if (Object.keys(rawProfile).length > 0) {
+    const mode = modeForChannel(conv.channel);
+    const contact = await loadContactContext({
+      workspaceId: agent.workspaceId,
+      leadId: conv.leadId,
+      conversationId: conv.id,
+      defaultOwnerUserId: agent.defaultOwnerUserId,
+    });
+    system = buildLayeredPrompt({
+      agent: promptAgent,
+      workspaceName: workspace?.name ?? "",
+      knowledge: knowledgeItems,
+      profile: resolveProfile(rawProfile),
+      channel: resolveChannelSettings(agent.channelSettings, mode),
+      mode,
+      advisorName: contact.advisorName,
+      contactContext: contact.text,
+      reactivation: opts.reactivation ? { hasHistory: contact.hasHistory } : null,
+    });
+  } else {
+    system = buildSystemPrompt(promptAgent, workspace?.name ?? "", knowledgeItems);
+  }
 
   // book_appointment no vive en el Tool Kit (es parte de la acción "Appointment Booking"
   // configurada aparte), así que se habilita automáticamente cuando esa acción está activa.
@@ -169,7 +201,7 @@ export async function runAgentTurn(agentId: string, conversationId: string): Pro
   if (!conversation.isAiHandled) return { error: "Esta conversación no está siendo manejada por el bot (isAiHandled = false)." };
   if (!conversation.messages.length) return { error: "La conversación no tiene mensajes todavía." };
 
-  const prep = await prepareAgentTurn(agentId);
+  const prep = await prepareAgentTurn(agentId, conversation);
   if (!prep.ok) return { error: prep.error };
   const { agent, usedSharedKey, system, anthropicTools, client, resolvedModel, actionsConfig } = prep;
 
@@ -201,6 +233,13 @@ export async function runAgentTurn(agentId: string, conversationId: string): Pro
     await fireAutomationTrigger(agent.workspaceId, "APPOINTMENT_CREATED", { leadId: conversation.leadId, conversationId });
   }
 
+  // Memoria compartida entre canales: se actualiza en segundo plano; un fallo no debe tumbar la respuesta.
+  if (conversation.leadId) {
+    refreshLeadSummary({ workspaceId: agent.workspaceId, leadId: conversation.leadId, agentId: agent.id }).catch((e) =>
+      console.error("[agent] no se pudo actualizar el resumen del contacto:", e)
+    );
+  }
+
   return { reply: finalText, toolCalls: loop.toolCalls, messageId: outboundMessage.id };
 }
 
@@ -211,7 +250,7 @@ export async function runAgentTurn(agentId: string, conversationId: string): Pro
  * produce texto no se manda nada (no tiene sentido un fallback genérico como
  * mensaje proactivo fuera de contexto).
  */
-export async function runAgentFollowup(agentId: string, conversationId: string): Promise<OrchestratorResult> {
+export async function runAgentFollowup(agentId: string, conversationId: string, opts: { reactivation?: boolean } = {}): Promise<OrchestratorResult> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
     include: { messages: { orderBy: { sentAt: "asc" } } },
@@ -219,7 +258,7 @@ export async function runAgentFollowup(agentId: string, conversationId: string):
   if (!conversation) return { error: "Conversación no encontrada." };
   if (!conversation.isAiHandled) return { error: "Esta conversación no está siendo manejada por el bot (isAiHandled = false)." };
 
-  const prep = await prepareAgentTurn(agentId);
+  const prep = await prepareAgentTurn(agentId, conversation, { reactivation: !!opts.reactivation });
   if (!prep.ok) return { error: prep.error };
   const { agent, usedSharedKey, system, anthropicTools, client, resolvedModel, actionsConfig } = prep;
 
@@ -227,8 +266,10 @@ export async function runAgentFollowup(agentId: string, conversationId: string):
   messages.push({
     role: "user",
     content:
-      "[Instrucción interna del sistema — el contacto NO escribió esto]: pasó un tiempo sin respuesta del contacto. " +
-      "Escribe un mensaje de seguimiento breve, natural y no invasivo para retomar la conversación donde quedó.",
+      opts.reactivation
+        ? "[Instrucción interna del sistema — el contacto NO escribió esto]: este contacto lleva tiempo frío. Escribe el primer mensaje de reactivación según el escenario de reactivación."
+        : "[Instrucción interna del sistema — el contacto NO escribió esto]: pasó un tiempo sin respuesta del contacto. " +
+          "Escribe un mensaje de seguimiento breve, natural y no invasivo para retomar la conversación donde quedó.",
   });
 
   const ctx: ActionContext = { workspaceId: agent.workspaceId, leadId: conversation.leadId, conversationId, agentId: agent.id, actionsConfig };

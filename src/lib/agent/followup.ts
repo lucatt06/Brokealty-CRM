@@ -2,6 +2,17 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { ActionContext } from "@/lib/actions/types";
 import { scheduleTask } from "@/lib/jobs/scheduled-tasks";
 import { executeWorkflowTriggers } from "./workflow-trigger";
+import { prisma } from "@/lib/prisma";
+import { workspaceTimezone } from "@/lib/dates";
+import { resolveGeneralSettings } from "./profile";
+import { nextAllowedTime } from "./business-hours";
+
+/** Los seguimientos solo salen en horario de atención (ajuste del agente); fuera de él se mueven a la próxima apertura. */
+async function withinBusinessHours(workspaceId: string, agentId: string, runAt: Date): Promise<Date> {
+  const agent = await prisma.aIAgent.findFirst({ where: { id: agentId, workspaceId }, select: { channelSettings: true } });
+  const { businessHours } = resolveGeneralSettings(agent?.channelSettings);
+  return nextAllowedTime(runAt, await workspaceTimezone(workspaceId), businessHours);
+}
 
 type FollowupStep = { id: string; value: number; unit: "Minutes" | "Hours" | "Days"; letAiSend: boolean; triggerWorkflow: boolean };
 type FollowupScenario = { id: string; name: string; enabled: boolean; followUps: FollowupStep[] };
@@ -36,6 +47,7 @@ export function buildFollowupTool(actionsConfig: Record<string, unknown>, action
       type: "object",
       properties: {
         scenarioId: { type: "string", enum: scenarios.map((s) => s.id), description: "El escenario que mejor coincide con la situación actual" },
+        delayMinutes: { type: "number", description: "Solo si el contacto pidió que lo contacten en un momento concreto: en cuántos minutos desde ahora. Si no, omítelo." },
       },
       required: ["scenarioId"],
     },
@@ -49,16 +61,17 @@ export function isFollowupTool(name: string): boolean {
 export async function executeFollowupTool(input: unknown, ctx: ActionContext): Promise<void> {
   if (!ctx.conversationId || !ctx.agentId) return;
   const scenarios = enabledFollowupScenarios(ctx.actionsConfig);
-  const scenarioId = (input as { scenarioId?: string } | undefined)?.scenarioId;
+  const { scenarioId, delayMinutes } = (input ?? {}) as { scenarioId?: string; delayMinutes?: number };
   const scenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0];
   const step = scenario?.followUps[0];
   if (!scenario || !step) return;
+  const requestedMs = typeof delayMinutes === "number" && delayMinutes > 0 ? Math.min(delayMinutes, 60 * 24 * 30) * 60_000 : null;
 
   await scheduleTask({
     workspaceId: ctx.workspaceId,
     type: "FOLLOWUP_STEP",
     payload: { conversationId: ctx.conversationId, agentId: ctx.agentId, scenarioId: scenario.id, followupIndex: 0 },
-    runAt: new Date(Date.now() + stepDelayMs(step)),
+    runAt: await withinBusinessHours(ctx.workspaceId, ctx.agentId, new Date(Date.now() + (requestedMs ?? stepDelayMs(step)))),
     dedupeKey: `followup:${ctx.conversationId}`,
   });
 }
@@ -91,7 +104,7 @@ export async function runFollowupStep(
       workspaceId: ctx.workspaceId,
       type: "FOLLOWUP_STEP",
       payload: { conversationId: ctx.conversationId, agentId: ctx.agentId, scenarioId, followupIndex: followupIndex + 1 },
-      runAt: new Date(Date.now() + stepDelayMs(nextStep)),
+      runAt: await withinBusinessHours(ctx.workspaceId, ctx.agentId, new Date(Date.now() + stepDelayMs(nextStep))),
       dedupeKey: `followup:${ctx.conversationId}`,
     });
   }

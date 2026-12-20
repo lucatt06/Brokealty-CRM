@@ -330,6 +330,10 @@ model Lead {
   updatedAt   DateTime  @updatedAt
   lastContact DateTime?
 
+  /// Resumen vivo del contacto que mantiene el agente IA: se comparte entre WhatsApp, redes y llamadas.
+  agentSummary   String?
+  agentSummaryAt DateTime?
+
   workspace          Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   assignedUser       User?                  @relation("AssignedLeads", fields: [assignedTo], references: [id])
   interestedProperty Property?              @relation("InterestedProperty", fields: [interestedPropertyId], references: [id])
@@ -809,6 +813,12 @@ model AIAgent {
   // Preferencias — Resumen de conversación
   conversationSummaryEnabled Boolean @default(false)
   conversationSummaryConfig  Json    @default("{}")
+
+  // Agente único por workspace: configuración guiada (ver src/lib/agent/profile.ts)
+  profile            Json    @default("{}") // formulario base: nombre, negocio, tono, objetivo, reglas…
+  channelSettings    Json    @default("{}") // ajustes por modo de canal: WHATSAPP | REDES | LLAMADAS
+  defaultOwnerUserId String? // asesor por defecto cuando el contacto no tiene uno asignado
+  configHistory      Json    @default("[]") // últimos cambios del configurador (para deshacer)
 
   // Tool Kit
   assignedToolIds String[] @default([])

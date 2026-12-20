@@ -3,20 +3,18 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
-  Plus, ChevronDown, Check, Search, MoreVertical,
+  ChevronDown, Check,
   Bot, Calendar as CalendarIcon, Info,
-  Edit2, Star, Copy, Trash2, Inbox,
+  Inbox,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { createAgent, setPrimaryAgent, duplicateAgent, deleteAgent } from "@/app/actions/agents";
 import { KnowledgeBaseListClient, type KnowledgeBaseSummary } from "@/components/agentes/knowledge-base-list-client";
-import { unwrap } from "@/lib/action-result";
+import { AgentStudio, type StudioAgent, type StudioAdvisor } from "@/components/agentes/agent-studio";
 
 // ── Types ─────────────────────────────────────────────────
 type AiAgentStatus = "OFF" | "SUGGESTIVE" | "AUTO_PILOT";
@@ -51,16 +49,6 @@ function fmtDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("es-DO", { day: "numeric", month: "short", year: "numeric" }) +
     " " + new Date(iso).toLocaleTimeString("es-DO", { hour: "2-digit", minute: "2-digit", hour12: true });
-}
-
-function StatusPill({ status }: { status: AiAgentStatus }) {
-  const cfg = STATUS_CFG[status];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold", cfg.bg, cfg.border, cfg.color)}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", cfg.dot)} />
-      {cfg.label}
-    </span>
-  );
 }
 
 // ── Dashboard Tab ─────────────────────────────────────────
@@ -287,227 +275,27 @@ function DashboardTab({ agents, conversations, aiBookingDates }: { agents: Agent
   );
 }
 
-// ── Agent actions menu ────────────────────────────────────
-function AgentActionsMenu({ agent, workspaceId, onEdit, onDeleted }: {
-  agent: Agent; workspaceId: string; onEdit: () => void; onDeleted: () => void;
-}) {
-  const router = useRouter();
-  const [deleting, setDeleting] = useState(false);
-
-  async function handleDelete() {
-    if (!confirm(`¿Eliminar el agente "${agent.name}"? Esta acción no se puede deshacer.`)) return;
-    setDeleting(true);
-    try {
-      unwrap(await deleteAgent(agent.id));
-      router.refresh();
-      onDeleted();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo eliminar el agente.");
-    } finally {
-      setDeleting(false);
-    }
-  }
-  async function handleDuplicate() {
-    try {
-      const clone = unwrap(await duplicateAgent(agent.id));
-      router.refresh();
-      if (clone) router.push(`/agentes/${clone.id}`);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo duplicar el agente.");
-    }
-  }
-  async function handleSetPrimary() {
-    try {
-      unwrap(await setPrimaryAgent(agent.id, workspaceId));
-      router.refresh();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo marcar como principal.");
-    }
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button onClick={(e) => e.stopPropagation()} className="h-7 w-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-500">
-          <MoreVertical className="h-4 w-4" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={onEdit} className="text-xs gap-2"><Edit2 className="h-3.5 w-3.5" /> Editar</DropdownMenuItem>
-        {!agent.isPrimary && (
-          <DropdownMenuItem onClick={handleSetPrimary} className="text-xs gap-2"><Star className="h-3.5 w-3.5" /> Marcar como principal</DropdownMenuItem>
-        )}
-        <DropdownMenuItem onClick={handleDuplicate} className="text-xs gap-2"><Copy className="h-3.5 w-3.5" /> Duplicar</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleDelete} disabled={deleting} className="text-xs gap-2 text-red-500 focus:text-red-600">
-          <Trash2 className="h-3.5 w-3.5" /> {deleting ? "Eliminando…" : "Eliminar"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-// ── Agents List Tab ───────────────────────────────────────
-function AgentsListTab({ agents, workspaceId }: { agents: Agent[]; workspaceId: string }) {
-  const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const filtered = agents.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()));
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  function toggleSelect(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  return (
-    <div className="p-6 space-y-4">
-      <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-        <Info className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
-        <div>
-          <p className="text-[13px] font-semibold text-gray-700">Importante</p>
-          <p className="text-[12px] text-gray-500">
-            Solo el agente principal responde los mensajes entrantes. Asegúrate de que tenga asignados los canales que quieres atender.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex justify-end">
-        <div className="relative w-[240px]">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-300" />
-          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Buscar agente"
-            className="w-full pl-8 pr-3 py-2 text-[12px] border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-primary bg-white" />
-        </div>
-      </div>
-
-      <div className="border border-gray-200 rounded-xl bg-white overflow-hidden">
-        <table className="w-full text-[12px]">
-          <thead className="bg-gray-50 border-b border-gray-100">
-            <tr>
-              <th className="w-10 py-2.5 px-4"><input type="checkbox" className="accent-primary" disabled /></th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Agente</th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3 flex items-center gap-1 mt-2.5">Estado <Info className="h-3 w-3" /></th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Canales compatibles</th>
-              <th className="text-left font-semibold text-gray-500 py-2.5 px-3">Actualizado <Info className="h-3 w-3 inline" /></th>
-              <th className="w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            {pageItems.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-14">
-                  <div className="flex flex-col items-center gap-2 text-gray-300">
-                    <Bot className="h-8 w-8" />
-                    <span className="text-[12px] text-gray-400">{agents.length === 0 ? "Sin agentes todavía" : "Sin resultados"}</span>
-                  </div>
-                </td>
-              </tr>
-            ) : pageItems.map((a) => (
-              <tr key={a.id} onClick={() => router.push(`/agentes/${a.id}`)}
-                className="border-b border-gray-50 hover:bg-gray-50/60 cursor-pointer">
-                <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleSelect(a.id)} className="accent-primary" />
-                </td>
-                <td className="px-3 py-3">
-                  <p className="font-semibold text-gray-800">{a.name}</p>
-                  {a.isPrimary && (
-                    <span className="inline-flex items-center gap-1 text-[10px] text-primary font-semibold mt-0.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Principal
-                    </span>
-                  )}
-                </td>
-                <td className="px-3 py-3"><StatusPill status={a.status} /></td>
-                <td className="px-3 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    {a.channels.length === 0
-                      ? <span className="text-gray-300">—</span>
-                      : a.channels.map((c) => (
-                        <span key={c} className="text-[10px] font-medium bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{CHANNEL_LABEL[c]}</span>
-                      ))}
-                  </div>
-                </td>
-                <td className="px-3 py-3 text-gray-500">{fmtDate(a.updatedAt)}</td>
-                <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
-                  <AgentActionsMenu agent={a} workspaceId={workspaceId} onEdit={() => router.push(`/agentes/${a.id}`)} onDeleted={() => {}} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 text-[12px] text-gray-500">
-          <span>Mostrando {filtered.length === 0 ? 0 : (page - 1) * pageSize + 1} a {Math.min(page * pageSize, filtered.length)} de {filtered.length}</span>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="h-7 text-[12px]">Anterior</Button>
-            <span className="flex items-center justify-center h-7 w-7 rounded-md border border-primary text-primary font-semibold">{page}</span>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="h-7 text-[12px]">Siguiente</Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-1 text-[12px] border border-gray-200 rounded-md px-2 py-1 hover:bg-gray-50">
-                  {pageSize} por página <ChevronDown className="h-3 w-3" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {[10, 25, 50].map((n) => (
-                  <DropdownMenuItem key={n} onClick={() => { setPageSize(n); setPage(1); }} className="text-xs">{n} por página</DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Main ──────────────────────────────────────────────────
-type AgentesTab = "dashboard" | "list" | "knowledge-base";
+type AgentesTab = "agente" | "dashboard" | "knowledge-base";
 
-export function AgentesClient({ agents, conversations, aiBookingDates, workspaceId, knowledgeBases }: {
-  agents: Agent[]; conversations: AiConversation[]; aiBookingDates: string[]; workspaceId: string; knowledgeBases: KnowledgeBaseSummary[];
+export function AgentesClient({ agents, studioAgent, advisors, conversations, aiBookingDates, workspaceId, knowledgeBases }: {
+  agents: Agent[]; studioAgent: StudioAgent; advisors: StudioAdvisor[]; conversations: AiConversation[]; aiBookingDates: string[]; workspaceId: string; knowledgeBases: KnowledgeBaseSummary[];
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<AgentesTab>(
-    initialTab === "list" ? "list" : initialTab === "knowledge-base" ? "knowledge-base" : "dashboard"
+    initialTab === "dashboard" ? "dashboard" : initialTab === "knowledge-base" ? "knowledge-base" : "agente"
   );
-  const [creating, setCreating] = useState(false);
-
-  async function handleCreateBot() {
-    setCreating(true);
-    try {
-      const agent = unwrap(await createAgent(workspaceId, `Nuevo agente ${new Date().toLocaleString("es-DO", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`));
-      router.push(`/agentes/${agent.id}`);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo crear el agente.");
-      setCreating(false);
-    }
-  }
 
   return (
     <div className="flex flex-col h-full bg-[#F5F5F5] overflow-y-auto">
       <div className="bg-white border-b border-gray-100 px-6 pt-5">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h1 className="text-[22px] font-bold text-gray-900">Agentes de conversación</h1>
-            <p className="text-[13px] text-gray-400">Crea y administra los agentes de IA de tu negocio</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" disabled={creating} onClick={handleCreateBot} className="text-[12px] gap-1.5">
-              <Plus className="h-3.5 w-3.5" /> {creating ? "Creando…" : "Crear agente"}
-            </Button>
-          </div>
+        <div className="mb-4">
+          <h1 className="text-[22px] font-bold text-gray-900">Agente de IA</h1>
+          <p className="text-[13px] text-gray-400">Un solo asistente para WhatsApp, redes sociales y llamadas, con memoria compartida entre canales</p>
         </div>
         <div className="flex items-center gap-5">
-          {([["dashboard", "Resumen"], ["list", "Agentes"], ["knowledge-base", "Base de conocimiento"]] as const).map(([key, label]) => (
+          {([["agente", "Agente"], ["dashboard", "Resumen"], ["knowledge-base", "Base de conocimiento"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => setTab(key)}
               className={cn("text-[13px] font-medium pb-2.5 border-b-2 -mb-px transition-colors",
                 tab === key ? "text-primary border-primary" : "text-gray-500 border-transparent hover:text-gray-700")}>
@@ -518,8 +306,8 @@ export function AgentesClient({ agents, conversations, aiBookingDates, workspace
       </div>
 
       <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
+        {tab === "agente" && <AgentStudio agent={studioAgent} advisors={advisors} advisorExample={advisors[0]?.name ?? null} />}
         {tab === "dashboard" && <DashboardTab agents={agents} conversations={conversations} aiBookingDates={aiBookingDates} />}
-        {tab === "list" && <AgentsListTab agents={agents} workspaceId={workspaceId} />}
         {tab === "knowledge-base" && <KnowledgeBaseListClient workspaceId={workspaceId} bases={knowledgeBases} />}
       </motion.div>
     </div>

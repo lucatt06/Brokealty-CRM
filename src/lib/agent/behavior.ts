@@ -91,11 +91,22 @@ export async function executeBehaviorTool(
   const scenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0];
   if (!scenario) return null;
 
+  // Sin responsable fijo en el escenario, la conversación pasa al asesor dueño del contacto.
+  let handoverUserId = scenario.assignToUserId || null;
+  if (name === "escalate_to_human" && !handoverUserId && ctx.leadId) {
+    const lead = await prisma.lead.findFirst({ where: { id: ctx.leadId, workspaceId: ctx.workspaceId }, select: { assignedTo: true } });
+    handoverUserId = lead?.assignedTo ?? null;
+    if (!handoverUserId && ctx.agentId) {
+      const agent = await prisma.aIAgent.findUnique({ where: { id: ctx.agentId }, select: { defaultOwnerUserId: true } });
+      handoverUserId = agent?.defaultOwnerUserId ?? null;
+    }
+  }
+
   await prisma.conversation.update({
     where: { id: ctx.conversationId },
     data: {
       isAiHandled: false,
-      ...(name === "escalate_to_human" && scenario.assignToUserId ? { assignedTo: scenario.assignToUserId } : {}),
+      ...(name === "escalate_to_human" && handoverUserId ? { assignedTo: handoverUserId } : {}),
     },
   });
 
@@ -108,7 +119,7 @@ export async function executeBehaviorTool(
           title: `Escalado por IA: ${scenario.name}`,
           description: scenario.triggerCondition,
           priority: "ALTA",
-          assignedTo: scenario.assignToUserId || null,
+          assignedTo: handoverUserId,
         },
       });
     }
