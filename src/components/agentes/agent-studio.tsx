@@ -564,53 +564,50 @@ export function AgentStudio({ agent, advisorExample }: { agent: StudioAgent; adv
       <div className="grid lg:grid-cols-[1fr_420px] gap-5 lg:h-[calc(100vh-215px)] lg:min-h-[640px]">
         {/* Columna izquierda: estado + configurador */}
         <div className="flex flex-col gap-5 min-h-0">
-          <Card className="p-5 shrink-0">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                <span className="h-11 w-11 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[17px] font-bold">
+          <Card className="px-4 py-3 shrink-0 space-y-2.5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="h-9 w-9 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[15px] font-bold">
                   {profile.agentName.slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[17px] font-bold text-gray-900">{profile.agentName}</h2>
-                  <p className="text-[12.5px] text-gray-500 max-w-[520px]">
-                    Un solo agente para WhatsApp, redes y llamadas. Siempre sabe quién es el asesor de cada contacto{advisorExample ? ` (por ejemplo, ${advisorExample})` : ""} y recuerda lo que hablaron por cualquier canal.
+                  <h2 className="text-[15px] font-bold text-gray-900 leading-tight">{profile.agentName}</h2>
+                  <p className="text-[12px] text-gray-500 leading-snug truncate" title={`Siempre sabe quién es el asesor de cada contacto${advisorExample ? ` (por ejemplo, ${advisorExample})` : ""} y recuerda lo que hablaron por cualquier canal.`}>
+                    Un solo agente para WhatsApp, redes y llamadas · sabe quién es el asesor de cada contacto
                   </p>
                 </div>
               </div>
-              <div className="flex flex-col gap-1.5 items-end shrink-0">
-                <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
-                  {STATUS_OPTIONS.map((s) => (
-                    <button key={s.value} disabled={busy} onClick={() => run({ kind: "status", value: s.value })}
-                      className={cn("flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap",
-                        agent.status === s.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
-                      <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11.5px] text-gray-500">{STATUS_OPTIONS[statusIdx]?.hint}</p>
+              <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg shrink-0" title={STATUS_OPTIONS[statusIdx]?.hint}>
+                {STATUS_OPTIONS.map((s) => (
+                  <button key={s.value} disabled={busy} onClick={() => run({ kind: "status", value: s.value })}
+                    className={cn("flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap",
+                      agent.status === s.value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
+                    <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
+            <div className="pt-2.5 border-t border-gray-100 flex flex-wrap items-center gap-1.5">
               <span className="text-[12px] font-semibold text-gray-700 mr-1">Atiende por</span>
               {CHANNEL_OPTIONS.map((c) => {
                 const on = agent.channels.includes(c.value);
                 return (
                   <button key={c.value} disabled={busy}
                     onClick={() => run({ kind: "channels", value: (on ? agent.channels.filter((x) => x !== c.value) : [...agent.channels, c.value]) as never })}
-                    className={cn("flex items-center gap-1 text-[12px] px-3 py-1 rounded-full border transition-colors",
+                    className={cn("flex items-center gap-1 text-[11.5px] px-2.5 py-0.5 rounded-full border transition-colors",
                       on ? "bg-primary/10 border-primary/30 text-primary font-medium" : "bg-white border-gray-200 text-gray-500 hover:border-gray-300")}>
                     {on && <Check className="h-3 w-3" />} {c.label}
                   </button>
                 );
               })}
-              <span className="flex items-center gap-1 text-[11.5px] text-gray-400 ml-2"><Phone className="h-3 w-3" /> Llamadas: próximamente</span>
+              <span className="flex items-center gap-1 text-[11px] text-gray-400 ml-1"><Phone className="h-3 w-3" /> Llamadas: próximamente</span>
+              {agent.status === "OFF" && (
+                <span className="ml-auto flex items-center gap-1 text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5" title="Pruébalo a la derecha y, cuando estés conforme, elige “Responde solo”.">
+                  <Info className="h-3 w-3" /> Apagado: no responde mensajes
+                </span>
+              )}
             </div>
-            {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
-            {agent.status === "OFF" && (
-              <div className="mt-3 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[12px] text-amber-800">
-                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" /> El agente está apagado: no responde ningún mensaje. Pruébalo a la derecha y, cuando estés conforme, elige “Responde solo”.
-              </div>
-            )}
+            {error && <p className="text-[12px] text-red-600">{error}</p>}
           </Card>
           <div className="flex-1 min-h-[420px] lg:min-h-0">
             <Configurator onChanged={refresh} />
