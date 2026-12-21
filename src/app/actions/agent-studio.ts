@@ -165,11 +165,11 @@ const CONFIGURATOR_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "set_media",
-    description: "Define si el agente interpreta imágenes, notas de voz y documentos que manda el cliente.",
+    description: "Define si el agente interpreta las imágenes y los documentos (PDF) que manda el cliente. Las notas de voz siempre las entiende; no se pueden desactivar.",
     input_schema: {
       type: "object",
-      properties: { images: { type: "boolean" }, voiceNotes: { type: "boolean" }, pdfs: { type: "boolean" } },
-      required: ["images", "voiceNotes", "pdfs"],
+      properties: { images: { type: "boolean" }, pdfs: { type: "boolean" } },
+      required: ["images", "pdfs"],
     },
   },
   {
@@ -208,7 +208,7 @@ function describeState(agent: { status: string; channels: string[]; profile: unk
     `Instrucciones adicionales: ${profile.extra || "(ninguna)"}`,
     modes,
     `Seguimientos automáticos: ${agent.actions.includes("AUTO_FOLLOWUP") ? "activados" : "desactivados"}; horario: ${general.businessHours.enabled ? `${general.businessHours.days.join(",")} de ${general.businessHours.start} a ${general.businessHours.end}` : "cualquier hora"}`,
-    `Interpreta imágenes: ${agent.respondToImages ? "sí" : "no"}, notas de voz: ${agent.respondToVoiceNotes ? "sí" : "no"}, documentos: ${agent.respondToPdfs ? "sí" : "no"}; espera antes de responder: ${agent.waitTimeValue} ${agent.waitTimeUnit === "MINUTES" ? "min" : "s"}`,
+    `Interpreta imágenes: ${agent.respondToImages ? "sí" : "no"}, notas de voz: siempre, documentos: ${agent.respondToPdfs ? "sí" : "no"}; espera antes de responder: ${agent.waitTimeValue} ${agent.waitTimeUnit === "MINUTES" ? "min" : "s"}`,
     `Asesor por defecto: ${advisorName ?? "ninguno"}`,
   ].join("\n");
 }

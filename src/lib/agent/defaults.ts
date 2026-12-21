@@ -120,6 +120,8 @@ export async function ensureWorkspaceAgent(workspaceId: string): Promise<Workspa
 
   const data: Prisma.AIAgentUpdateInput = {};
   if (!existing.isPrimary) data.isPrimary = true;
+  // Las notas de voz siempre se entienden (no es una opción del usuario).
+  if (!existing.respondToVoiceNotes) data.respondToVoiceNotes = true;
 
   const profile = (existing.profile ?? {}) as Record<string, unknown>;
   if (Object.keys(profile).length === 0) {

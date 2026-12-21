@@ -466,7 +466,7 @@ function SettingsPanel({ agent, advisors, onChanged }: { agent: StudioAgent; adv
   const followups = agent.actions.includes("AUTO_FOLLOWUP");
   const waitSeconds = agent.waitTimeUnit === "MINUTES" ? agent.waitTimeValue * 60 : agent.waitTimeValue;
   const setHours = (patch: Partial<typeof bh>) => run({ kind: "businessHours", ...bh, ...patch });
-  const media = { images: agent.respondToImages, voiceNotes: agent.respondToVoiceNotes, pdfs: agent.respondToPdfs };
+  const media = { images: agent.respondToImages, pdfs: agent.respondToPdfs };
 
   return (
     <div className="px-5 py-1">
@@ -498,9 +498,6 @@ function SettingsPanel({ agent, advisors, onChanged }: { agent: StudioAgent; adv
       )}
       <SettingRow label="Entiende fotos y documentos" hint="Si el cliente manda una imagen o un PDF, el agente lo revisa.">
         <Toggle checked={media.images && media.pdfs} disabled={busy} onChange={(v) => run({ kind: "media", ...media, images: v, pdfs: v })} />
-      </SettingRow>
-      <SettingRow label="Entiende notas de voz" hint="Escucha y responde a los audios del cliente.">
-        <Toggle checked={media.voiceNotes} disabled={busy} onChange={(v) => run({ kind: "media", ...media, voiceNotes: v })} />
       </SettingRow>
       <SettingRow label="Espera antes de responder" hint="Junta varios mensajes seguidos del cliente en una sola respuesta.">
         <select value={waitSeconds} disabled={busy} onChange={(e) => run({ kind: "wait", seconds: Number(e.target.value) })}

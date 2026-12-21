@@ -28,7 +28,7 @@ export type ConfigChange =
   | { kind: "channels"; value: AgentChannelKey[] }
   | { kind: "businessHours"; enabled: boolean; days: number[]; start: string; end: string }
   | { kind: "followups"; enabled: boolean }
-  | { kind: "media"; images: boolean; voiceNotes: boolean; pdfs: boolean }
+  | { kind: "media"; images: boolean; pdfs: boolean }
   | { kind: "wait"; seconds: number }
   | { kind: "advisor"; userId: string | null; userName: string | null };
 
@@ -148,8 +148,8 @@ export function applyChange(current: AgentSnapshot, change: ConfigChange): Appli
 
     case "media": {
       return {
-        patch: { respondToImages: change.images, respondToVoiceNotes: change.voiceNotes, respondToPdfs: change.pdfs },
-        summary: `Responde a imágenes: ${change.images ? "sí" : "no"} · notas de voz: ${change.voiceNotes ? "sí" : "no"} · documentos: ${change.pdfs ? "sí" : "no"}`,
+        patch: { respondToImages: change.images, respondToVoiceNotes: true, respondToPdfs: change.pdfs },
+        summary: `Entiende imágenes: ${change.images ? "sí" : "no"} · documentos: ${change.pdfs ? "sí" : "no"}`,
       };
     }
 
@@ -202,7 +202,7 @@ export function parseChange(raw: unknown): ConfigChange | { error: string } {
     case "followups":
       return { kind: "followups", enabled: r.enabled === true };
     case "media":
-      return { kind: "media", images: r.images === true, voiceNotes: r.voiceNotes === true, pdfs: r.pdfs === true };
+      return { kind: "media", images: r.images === true, pdfs: r.pdfs === true };
     case "wait":
       return { kind: "wait", seconds: Number(r.seconds) };
     case "advisor":
