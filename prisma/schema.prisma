@@ -794,8 +794,8 @@ model AIAgent {
 
   // Bot Settings — Advanced Settings
   businessName           String?
-  waitTimeValue          Int     @default(2)
-  waitTimeUnit           String  @default("SECONDS") // SECONDS | MINUTES
+  waitTimeValue          Int     @default(1)
+  waitTimeUnit           String  @default("MINUTES") // SECONDS | MINUTES
   respondToImages        Boolean @default(false)
   respondToVoiceNotes    Boolean @default(false)
   respondToPdfs          Boolean @default(false)
